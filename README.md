@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-A versão do Rust e o alvo WASM vêm de `rust-toolchain.toml`. Na primeira vez, o script compila o `wasm-bindgen-cli` em `.tools/`, o que leva cerca de um minuto. Para testar no celular, use o endereço "Network" mostrado no terminal, na mesma rede Wi-Fi.
+A versão do Rust e o alvo WASM vêm de `rust-toolchain.toml`. Na primeira vez, o script compila o `wasm-bindgen-cli` em `.tools/`, o que leva uns dois minutos. Para testar no celular, use o endereço "Network" mostrado no terminal, na mesma rede Wi-Fi.
 
 - `npm run build`: produção, em `dist/`
 - `npm test`: testes em Rust e da ponte com o WASM (depois de um `dev` ou `build`)
