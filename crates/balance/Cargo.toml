@@ -1,0 +1,8 @@
+[package]
+name = "supernova-balance"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+supernova-core = { path = "../core" }

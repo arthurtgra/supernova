@@ -8,7 +8,6 @@ import {
   loadSimulation,
   type Simulation,
 } from "./bridge.ts";
-import { DECAY_WAVE, SUPERNOVA_WAVE } from "./config.ts";
 import { FramePacer } from "./pacer.ts";
 import { Field } from "./render/field.ts";
 import { STRINGS } from "./strings.ts";
@@ -53,7 +52,10 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
 
     lastFrame = awake ? now : 0;
     if (awake) wake();
-    else pacer.pause();
+    else {
+      pacer.pause();
+      field.effects.pause();
+    }
   }
 
   function readEvents(now: number): void {
@@ -62,16 +64,18 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
       switch (floats[at]) {
         case EVENT_FUSION:
           field.addFusion(floats, at);
+          field.effects.fusion(floats, at, now);
           if (floats[at + 2] === KIND_SILICON) showCard("iron");
           break;
         case EVENT_SUPERNOVA:
-          field.addWave(SUPERNOVA_WAVE, 0, 0, now);
+          field.supernova(now);
           showEra(floats[at + 3]!);
           break;
         case EVENT_DECAY:
-          field.addWave(DECAY_WAVE, floats[at + 1]!, floats[at + 2]!, now);
+          field.effects.decay(floats[at + 1]!, floats[at + 2]!, now);
           break;
         case EVENT_GAME_OVER:
+          field.effects.gameOver();
           hideCard();
           showGameOver(sim.core, restart);
           break;
@@ -129,6 +133,7 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     request = 0;
     lastFrame = 0;
     pacer.pause();
+    field.effects.pause();
     wake();
   });
   canvas.addEventListener("webglcontextrestored", wake);

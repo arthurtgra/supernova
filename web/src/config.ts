@@ -18,6 +18,7 @@ export const COLORS = {
   limit: 0x55557a,
   danger: 0xff3048,
   aim: 0xffffff,
+  flash: 0xfff0c8,
 } as const;
 
 export const MAX_DENSITY = 2;
@@ -38,8 +39,37 @@ export const ATLAS_CELL = 160;
 export const ATLAS_COUNTS = 9;
 
 /** Onda de choque: duração e alcance em raios do limite. */
-export const SUPERNOVA_WAVE = { ms: 600, reach: 1.25, color: 0xffd75e } as const;
+export const SUPERNOVA_WAVES = [
+  { ms: 700, reach: 1.5, color: 0xffffff, delay: 0 },
+  { ms: 900, reach: 1.3, color: 0xffd75e, delay: 90 },
+  { ms: 1100, reach: 1.05, color: 0xff8a4c, delay: 200 },
+] as const;
 export const DECAY_WAVE = { ms: 350, reach: 0.45, color: 0xc6ff3d } as const;
+/** Estoque fixo de faíscas. */
+export const MAX_PARTICLES = 420;
+/** Tempos em segundos e distâncias em raios do limite, salvo indicação. */
+export const EFFECTS = {
+  /** Parte das faíscas mantida quando a pessoa pede menos movimento. */
+  calmShare: 0.3,
+  /** Espera a união das gotas, em `FUSION.joined`. */
+  fusion: { sparks: 10, perKind: 4, perCombo: 4, maxSparks: 40, delay: 0.11, waveFromKind: 3 },
+  trail: { minSpeed: 0.5, spacing: 0.02, life: 0.36, size: 1.2 },
+  supernova: {
+    implosion: 0.26,
+    /** Faíscas da implosão, divididas entre quem sumiu conforme o raio. */
+    sucked: 220,
+    /** Faíscas de cada cor. */
+    debris: 56,
+    colors: [0xffffff, 0xffd75e, 0xff8a4c],
+    flashMs: 520,
+    flashReach: 1.7,
+    flashAlpha: 0.9,
+    shakeMs: 450,
+    shake: 0.035,
+  },
+} as const;
+/** A próxima peça surge com um pequeno salto. */
+export const HELD_POP_MS = 180;
 export const CARD_MS = 7000;
 export const ERA_TITLE_MS = 2500;
 

@@ -38,6 +38,14 @@ impl Bridge {
     pub fn supernova_value(&self) -> u32 {
         self.game.supernova_value()
     }
+    /// Ferros no campo.
+    pub fn iron(&self) -> u32 {
+        self.game.iron()
+    }
+    /// Ferros que a era atual exige para explodir.
+    pub fn iron_needed(&self) -> u32 {
+        self.game.iron_needed()
+    }
     pub fn score(&self) -> u32 {
         self.game.score()
     }

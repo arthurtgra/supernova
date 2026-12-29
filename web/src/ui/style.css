@@ -40,6 +40,8 @@ body {
   font-variant-numeric: tabular-nums;
 }
 #combo {
+  display: inline-block;
+  transform-origin: left center;
   color: #ffd75e;
   font-size: 18px;
   font-weight: 700;
@@ -61,6 +63,15 @@ body {
 #card strong {
   display: block;
   color: #ffd75e;
+}
+#iron {
+  position: fixed;
+  bottom: calc(30px + env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50%;
+  pointer-events: none;
+  color: #ff8a4c;
+  font-weight: 700;
 }
 #supernova {
   position: fixed;
@@ -88,8 +99,17 @@ body {
     scale: 1.08;
   }
 }
+#message {
+  animation: fade 600ms ease-out;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  #supernova {
+  #supernova,
+  #message {
     animation: none;
   }
 }

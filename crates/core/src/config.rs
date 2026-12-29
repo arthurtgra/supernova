@@ -29,7 +29,9 @@ pub const COMBO_WINDOW: u32 = steps(800);
 pub const COMBO_MAX: u32 = 5;
 pub const GOLD_MULTIPLIER: u32 = 2;
 
+/// Ferros exigidos na era 1; a cada `SUPERNOVA_ERAS_PER_IRON` eras, exige mais um.
 pub const SUPERNOVA_MIN_IRON: u32 = 3;
+pub const SUPERNOVA_ERAS_PER_IRON: u32 = 2;
 pub const SUPERNOVA_POINTS: u32 = 100;
 
 /// Lançamentos até o urânio decair.
@@ -54,14 +56,14 @@ pub enum Kind {
 impl Kind {
     pub const fn radius(self) -> f32 {
         match self {
-            Kind::Hydrogen => 0.070,
-            Kind::Helium => 0.095,
-            Kind::Carbon => 0.125,
-            Kind::Oxygen => 0.160,
-            Kind::Silicon => 0.200,
-            Kind::Iron => 0.240,
-            Kind::Gold => 0.140,
-            Kind::Uranium => 0.130,
+            Kind::Hydrogen => 0.077,
+            Kind::Helium => 0.105,
+            Kind::Carbon => 0.138,
+            Kind::Oxygen => 0.176,
+            Kind::Silicon => 0.220,
+            Kind::Iron => 0.264,
+            Kind::Gold => 0.154,
+            Kind::Uranium => 0.143,
         }
     }
 

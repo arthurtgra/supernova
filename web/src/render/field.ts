@@ -1,7 +1,7 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, Ticker, WebGLRenderer } from "pixi.js";
 import { BODY_FIELDS, KIND_IRON, KIND_URANIUM, type Simulation } from "../bridge.ts";
 import { FusionLayer } from "./fusion.ts";
-import { WaveLayer, type WaveStyle } from "./waves.ts";
+import { Effects } from "./effects.ts";
 import {
   AIM_ALPHA,
   AIM_WIDTH,
@@ -12,6 +12,7 @@ import {
   ELEMENTS,
   FIELD_MARGIN,
   FOOTER_HEIGHT,
+  HELD_POP_MS,
   HUD_HEIGHT,
   LIMIT_WIDTH,
   MAX_DENSITY,
@@ -28,7 +29,7 @@ export class Field {
   readonly #readyIron: Texture;
   /** Urânio com cada contagem. */
   readonly #uranium: Texture[];
-  readonly #waves = new WaveLayer();
+  readonly effects: Effects;
   readonly #stage = new Container();
   /** Coordenadas do jogo: origem no núcleo, 1 = raio do limite. */
   readonly #world = new Container();
@@ -37,6 +38,11 @@ export class Field {
   readonly #aim = new Sprite(Texture.WHITE);
   readonly #held: Sprite;
   readonly #bodies: Sprite[] = [];
+  /** Centro do campo na tela, sem o tremor. */
+  #centerX = 0;
+  #centerY = 0;
+  #wasReady = true;
+  #heldSince = -Infinity;
   readonly #calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   static async create(sim: Simulation, canvas: HTMLCanvasElement): Promise<Field> {
@@ -55,6 +61,7 @@ export class Field {
     this.#textures = atlas.bodies;
     this.#readyIron = atlas.readyIron;
     this.#uranium = atlas.uranium;
+    this.effects = new Effects(sim.maxBodies);
     this.#fusions = new FusionLayer(atlas.symbols);
     this.#aim.anchor.set(0, 0.5);
     this.#aim.tint = COLORS.aim;
@@ -67,7 +74,7 @@ export class Field {
       this.#bodies.push(sprite);
       this.#world.addChild(sprite);
     }
-    this.#world.addChild(this.#fusions.container, this.#waves.container, this.#held);
+    this.#world.addChild(this.#fusions.container, this.effects.container, this.#held);
     this.#stage.addChild(this.#limit, this.#world);
     this.resize();
   }
@@ -84,8 +91,8 @@ export class Field {
     const reach = this.#sim.launchRadius + FIELD_MARGIN;
     const scale = Math.min(width, height - HUD_HEIGHT - FOOTER_HEIGHT) / 2 / reach;
     this.#world.scale.set(scale);
-    this.#world.position.set(width / 2, HUD_HEIGHT + (height - HUD_HEIGHT - FOOTER_HEIGHT) / 2);
-    this.#limit.position.copyFrom(this.#world.position);
+    this.#centerX = width / 2;
+    this.#centerY = HUD_HEIGHT + (height - HUD_HEIGHT - FOOTER_HEIGHT) / 2;
     this.#limit
       .clear()
       .circle(0, 0, this.#sim.limitRadius * scale)
@@ -95,8 +102,8 @@ export class Field {
 
   /** Ângulo do ponto da tela visto do núcleo; `null` em cima dele. */
   angleAt(clientX: number, clientY: number): number | null {
-    const dx = clientX - this.#world.x;
-    const dy = clientY - this.#world.y;
+    const dx = clientX - this.#centerX;
+    const dy = clientY - this.#centerY;
     return Math.hypot(dx, dy) < 12 ? null : Math.atan2(dy, dx);
   }
 
@@ -105,23 +112,29 @@ export class Field {
     this.#fusions.add(floats, at);
   }
 
-  addWave(style: WaveStyle, x: number, y: number, now: number): void {
-    this.#waves.add(style, x, y, now);
+  supernova(now: number): void {
+    const { floats, bodiesStart, bodiesEnd } = this.#sim;
+    this.effects.supernova(floats, bodiesStart, bodiesEnd, now);
   }
 
   reset(): void {
-    this.#waves.clear();
+    this.effects.clear();
   }
 
   /** Devolve se ainda há efeito em andamento. */
   draw(now: number, angle: number, aiming: boolean): boolean {
-    const animating = this.#waves.draw(now);
+    const { floats, bodiesStart, bodiesEnd } = this.#sim;
+    const animating = this.effects.draw(now, floats, bodiesStart, bodiesEnd);
+    const { shakeX, shakeY } = this.effects;
+    const scale = this.#world.scale.x;
+    this.#world.position.set(this.#centerX + shakeX * scale, this.#centerY + shakeY * scale);
+    this.#limit.position.copyFrom(this.#world.position);
     this.#drawBodies();
     this.#drawLimit(now);
-    this.#drawAim(angle, aiming);
+    const popping = this.#drawAim(now, angle, aiming);
     Ticker.system.update(now);
     this.#renderer.render(this.#stage);
-    return animating;
+    return animating || popping;
   }
 
   #drawBodies(): void {
@@ -160,22 +173,30 @@ export class Field {
     this.#limit.alpha = this.#calmMotion.matches ? 1 : 0.65 + 0.35 * wave;
   }
 
-  #drawAim(angle: number, aiming: boolean): void {
+  /** Devolve se a peça da vez ainda está surgindo. */
+  #drawAim(now: number, angle: number, aiming: boolean): boolean {
     const { core, launchRadius } = this.#sim;
     const playing = !core.is_over();
     const ux = Math.cos(angle);
     const uy = Math.sin(angle);
     this.#held.visible = playing;
-    this.#held.alpha = core.is_ready() ? 1 : WAITING_ALPHA;
+    const ready = core.is_ready();
+    if (ready && !this.#wasReady) this.#heldSince = now;
+    this.#wasReady = ready;
+    const pop = Math.min((now - this.#heldSince) / HELD_POP_MS, 1);
+    // Passa do tamanho e volta.
+    const size = this.#calmMotion.matches ? 1 : 0.6 + 0.4 * pop + 0.35 * Math.sin(pop * Math.PI);
+    this.#held.alpha = ready ? 1 : WAITING_ALPHA;
     const texture = this.#textures[core.current()]!;
-    this.#place(this.#held, texture, ux * launchRadius, uy * launchRadius, core.current_radius());
+    this.#place(this.#held, texture, ux * launchRadius, uy * launchRadius, core.current_radius() * size);
 
     this.#aim.visible = playing && aiming;
-    if (!this.#aim.visible) return;
+    if (!this.#aim.visible) return pop < 1;
     const landing = core.preview(angle);
     this.#aim.position.set(ux * landing, uy * landing);
     this.#aim.rotation = angle;
     this.#aim.width = Math.max(launchRadius - landing, 0.001);
+    return pop < 1;
   }
 }
 

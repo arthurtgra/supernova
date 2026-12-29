@@ -12,7 +12,7 @@ interface Wave {
   start: number;
 }
 
-const MAX_WAVES = 4;
+const MAX_WAVES = 10;
 /** O anel é desenhado grande e reduzido, para o PixiJS usar segmentos suficientes. */
 const DRAWN_RADIUS = 300;
 
@@ -25,18 +25,19 @@ export class WaveLayer {
     for (let i = 0; i < MAX_WAVES; i++) {
       const ring = new Graphics()
         .circle(0, 0, DRAWN_RADIUS)
-        .stroke({ width: DRAWN_RADIUS * 0.08, color: 0xffffff });
+        .stroke({ width: DRAWN_RADIUS * 0.05, color: 0xffffff });
       ring.visible = false;
       this.container.addChild(ring);
       this.#waves.push({ ring, style: null, start: 0 });
     }
   }
 
-  add(style: WaveStyle, x: number, y: number, now: number): void {
+  /** `start` pode estar no futuro. */
+  add(style: WaveStyle, x: number, y: number, start: number): void {
     const wave = this.#waves.find((candidate) => candidate.style === null);
     if (!wave) return;
     wave.style = style;
-    wave.start = now;
+    wave.start = start;
     wave.ring.tint = style.color;
     wave.ring.position.set(x, y);
   }
@@ -60,6 +61,7 @@ export class WaveLayer {
         continue;
       }
       animating = true;
+      if (progress < 0) continue;
       const eased = 1 - (1 - progress) ** 3;
       wave.ring.visible = true;
       wave.ring.alpha = 1 - progress;

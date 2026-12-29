@@ -10,6 +10,7 @@ const ui = {
   score: element("score"),
   combo: element("combo"),
   supernova: element("supernova"),
+  iron: element("iron"),
   next: element("next"),
   nextLabel: element("next-label"),
   nextPiece: element("next-piece"),
@@ -19,7 +20,10 @@ const ui = {
   messageButton: element("message-button"),
 };
 
-const shown = { era: -1, score: -1, combo: -1, supernova: -1, next: -1 };
+const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const COMBO_POP = [{ scale: 1.9 }, { scale: 0.9, offset: 0.6 }, { scale: 1 }];
+
+const shown = { era: -1, score: -1, combo: -1, supernova: -1, iron: "", next: -1 };
 
 /** Só toca no DOM quando um valor muda. */
 export function updateHud(core: Core): void {
@@ -47,12 +51,22 @@ export function updateHud(core: Core): void {
   if (combo !== shown.combo) {
     shown.combo = combo;
     ui.combo.textContent = combo > 1 ? `x${combo}` : "";
+    if (combo > 1 && !calmMotion.matches) ui.combo.animate(COMBO_POP, 260);
   }
   const value = core.supernova_value();
   if (value !== shown.supernova) {
     shown.supernova = value;
     ui.supernova.hidden = value === 0;
     ui.supernova.textContent = `${STRINGS.supernova} +${STRINGS.points(value)}`;
+  }
+  // No lugar do botão, enquanto ele não aparece.
+  const count = core.iron();
+  const needed = core.iron_needed();
+  const iron = count > 0 && count < needed ? STRINGS.iron(count, needed) : "";
+  if (iron !== shown.iron) {
+    shown.iron = iron;
+    ui.iron.hidden = iron === "";
+    ui.iron.textContent = iron;
   }
 }
 

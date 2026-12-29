@@ -98,13 +98,18 @@ impl Game {
     /// Quantos pontos a supernova daria agora; 0 se faltam ferros.
     pub fn supernova_value(&self) -> u32 {
         let iron = self.iron();
-        if self.over || iron < SUPERNOVA_MIN_IRON {
+        if self.over || iron < self.iron_needed() {
             return 0;
         }
         iron * iron * SUPERNOVA_POINTS * self.era
     }
 
-    fn iron(&self) -> u32 {
+    pub fn iron_needed(&self) -> u32 {
+        eras::iron_needed(self.era)
+    }
+
+    /// Ferros no campo.
+    pub fn iron(&self) -> u32 {
         self.bodies.iter().filter(|b| b.kind == Kind::Iron).count() as u32
     }
 
@@ -738,6 +743,18 @@ mod tests {
         game.supernova();
         game.advance(STEP_MS);
         assert_eq!((game.era(), game.score(), game.bodies().len()), (1, 0, 2));
+    }
+
+    #[test]
+    fn every_two_eras_the_supernova_needs_one_more_iron() {
+        let needed: Vec<u32> = (1..=7).map(eras::iron_needed).collect();
+        assert_eq!(needed, [3, 3, 4, 4, 5, 5, 6]);
+        let mut game = Game::new(1);
+        game.era = 3;
+        ring(&mut game, &[Kind::Iron; 3]);
+        assert_eq!(game.supernova_value(), 0);
+        ring(&mut game, &[Kind::Iron]);
+        assert_eq!(game.supernova_value(), 4800);
     }
 
     #[test]

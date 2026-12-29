@@ -54,3 +54,21 @@ Feitas em sequência, sem a pausa entre elas, a pedido do usuário.
 
 ### Para a Fase 3
 - Um robô que mira em iguais e explode com 3 ferros chegou à era 322 em uma partida (uma semente só, sem amostra). A meta do plano é mediana de 2 a 4 supernovas: o jogo está fácil demais.
+
+## Fase 3 (2026-12-29)
+
+### Equilíbrio
+Resultados em `docs/BALANCE.md`. Antes, o robô simples quase nunca perdia: mediana de 54 supernovas em 2.000 lançamentos (32 partidas).
+
+- **Raios 10% maiores** que os do plano. Só com isso, a mediana do robô simples ainda era 9 e algumas partidas não acabavam. Com 20%, a mediana ia a 2, mas mais de 10% das partidas acabavam sem nenhuma supernova.
+- **Ferros exigidos crescem:** 3 nas eras 1 e 2, 4 nas 3 e 4, 5 nas 5 e 6, e assim por diante. O começo continua acessível, e o aperto vem para quem vai longe. Com as duas mudanças, nenhuma das 3.000 partidas passou de 2.000 lançamentos.
+- Esperar 2 ferros além do exigido rende mais pontos na mediana, com o mesmo número de supernovas: as duas estratégias são viáveis.
+- Chances do lançador e pontuação ficaram como no plano.
+- A partida do robô dura de 4 a 5 minutos, com um lançamento por segundo; o plano fala em 5 a 8. Robô não mede diversão: confirmar com pessoas.
+- O contador "Ferro 2 de 4" fica no lugar do botão enquanto ele não aparece.
+
+### Efeitos, adiantados da Fase 4 a pedido do usuário
+- Faíscas na fusão (mais em elementos pesados e combos), rastro na queda, implosão e explosão na supernova, clarão, três ondas e tremor curto.
+- Estoque fixo de 420 faíscas em uma chamada de desenho. Tudo termina: o laço continua dormindo em repouso.
+- Com "menos movimento" ligado no aparelho: 30% das faíscas, sem rastro nem tremor, e clarão fraco.
+- Ficam para a Fase 4: som, vibração, paletas e as regras das eras 4 a 6+.

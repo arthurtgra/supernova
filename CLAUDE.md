@@ -2,7 +2,7 @@
 
 Jogo de fusão de partículas para celular (nome provisório). Especificação completa: `PLANO-SUPERNOVA.md` — ler antes de implementar.
 
-**Estado:** Fases 0 a 2 prontas; a Fase 2 aguarda teste no celular. Próxima: Fase 3 (equilíbrio), só depois do aval do usuário. O jogo está fácil demais: ver `DECISIONS.md`.
+**Estado:** Fases 0 a 3 prontas, mais as partículas e a explosão adiantadas da Fase 4; aguardam teste no celular. Próxima: Fase 4 (eras 4 a 6+, som), só depois do aval do usuário.
 Publicado em https://arthurtgra.github.io/supernova/ (`?debug=1` mostra o painel de desempenho).
 
 ## Forma de trabalho
@@ -16,6 +16,7 @@ Publicado em https://arthurtgra.github.io/supernova/ (`?debug=1` mostra o painel
 - `npm test`: Rust e ponte (precisa do WASM gerado por `dev` ou `build:wasm`)
 - `cargo clippy --all-targets -- -D warnings`, `cargo fmt`
 - `cargo run --release --example feel -p supernova-core`: mede repouso e estabilidade da física
+- `cargo run --release -p supernova-balance`: robôs jogam 1.000 partidas cada e regravam `docs/BALANCE.md`; rodar após mudar regra ou física (com `-- 100`, só mostra)
 - `cargo run --release --example record -p supernova-core`: regrava `fixtures/replay.txt` após mudança **intencional** de regra ou física
 
 ## Rust é o jogo, TypeScript é a casca

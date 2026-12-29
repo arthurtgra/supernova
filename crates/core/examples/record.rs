@@ -10,7 +10,7 @@ fn main() {
     // Curta, mas passando por ouro e urânio.
     let (game, text) = (2026..)
         .map(record)
-        .find(|(game, _)| (4..=8).contains(&game.era()))
+        .find(|(game, _)| (3..=8).contains(&game.era()))
         .unwrap();
     std::fs::write("fixtures/replay.txt", &text).unwrap();
     println!(
