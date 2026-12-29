@@ -1,0 +1,88 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #07070d;
+  color: #eef;
+  font: 16px/1.4 system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#field {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#next {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  color: #99a;
+}
+#next-piece {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #07070d;
+  font-weight: 700;
+}
+#message {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  background: #07070dcc;
+}
+#message-title {
+  font-size: 24px;
+  font-weight: 700;
+}
+#message-text:empty {
+  display: none;
+}
+#message-button {
+  min-height: 48px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 24px;
+  background: #ffd75e;
+  color: #07070d;
+  font: inherit;
+  font-weight: 700;
+}
+#debug {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  font: 11px/1.35 ui-monospace, monospace;
+  color: #9fb;
+}
+#debug pre {
+  font: inherit;
+  pointer-events: none;
+}
+#debug button {
+  min-height: 36px;
+  margin-top: 4px;
+}

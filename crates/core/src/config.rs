@@ -1,0 +1,87 @@
+//! Números de regra. Distâncias em frações do raio do limite; tempos em passos.
+
+pub const STEPS_PER_SECOND: u32 = 120;
+pub const DT: f32 = 1.0 / STEPS_PER_SECOND as f32;
+pub const MAX_STEPS_PER_ADVANCE: u32 = 5;
+pub const MAX_BODIES: usize = 128;
+
+const fn steps(ms: u32) -> u32 {
+    ms * STEPS_PER_SECOND / 1000
+}
+
+pub const LIMIT_RADIUS: f32 = 1.0;
+/// Distância do centro em que a partícula é lançada.
+pub const LAUNCH_RADIUS: f32 = 1.08;
+pub const LAUNCH_COOLDOWN: u32 = steps(350);
+/// Chances de H, He e C, em porcentagem.
+pub const LAUNCH_WEIGHTS: [u32; 3] = [60, 30, 10];
+
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Hydrogen,
+    Helium,
+    Carbon,
+    Oxygen,
+    Silicon,
+    Iron,
+}
+
+impl Kind {
+    pub const fn radius(self) -> f32 {
+        match self {
+            Kind::Hydrogen => 0.070,
+            Kind::Helium => 0.095,
+            Kind::Carbon => 0.125,
+            Kind::Oxygen => 0.160,
+            Kind::Silicon => 0.200,
+            Kind::Iron => 0.240,
+        }
+    }
+
+    pub const fn fused(self) -> Option<Kind> {
+        match self {
+            Kind::Hydrogen => Some(Kind::Helium),
+            Kind::Helium => Some(Kind::Carbon),
+            Kind::Carbon => Some(Kind::Oxygen),
+            Kind::Oxygen => Some(Kind::Silicon),
+            Kind::Silicon => Some(Kind::Iron),
+            Kind::Iron => None,
+        }
+    }
+}
+
+/// Folga em que duas partículas já contam como encostadas.
+pub const TOUCH_TOLERANCE: f32 = 0.004;
+/// Tempo em que a partícula criada cresce até o raio final, sem poder se fundir.
+pub const GROWTH: u32 = steps(100);
+
+pub const DEFEAT: u32 = steps(2000);
+pub const LAUNCH_GRACE: u32 = steps(1000);
+
+pub const GRAVITY: f32 = 5.0;
+/// Perto do núcleo a gravidade cai linearmente a zero, para a partícula central não vibrar.
+pub const GRAVITY_SOFT_RADIUS: f32 = 0.08;
+pub const MAX_SPEED: f32 = 3.0;
+/// Amortecimento por segundo na queda.
+pub const DRAG: f32 = 1.0;
+/// Amortecimento no núcleo ou ao se afastar dele: mata os quiques.
+pub const DRAG_SETTLING: f32 = 6.0;
+/// Fração da velocidade tangencial removida por iteração de contato.
+pub const FRICTION: f32 = 0.1;
+
+/// Atrito estático: entre partículas encostadas, velocidade menor que esta vira zero.
+/// Precisa ficar abaixo de `GRAVITY * DT`, senão nada começa a cair.
+pub const STATIC_SPEED: f32 = 0.03;
+
+pub const SOLVER_ITERATIONS: u32 = 8;
+pub const CONTACT_MARGIN: f32 = 0.02;
+pub const POSITION_SLOP: f32 = 0.001;
+pub const POSITION_CORRECTION: f32 = 0.35;
+pub const MAX_CORRECTION: f32 = 0.004;
+
+/// Em repouso: ninguém se afastou mais que `REST_DISTANCE` durante `REST_TIME`.
+pub const REST_DISTANCE: f32 = 0.004;
+pub const REST_TIME: u32 = steps(300);
+/// Sem lançamento nem fusão por este tempo, só resta deslize imperceptível: repousa à força.
+pub const SETTLE_TIMEOUT: u32 = steps(5000);

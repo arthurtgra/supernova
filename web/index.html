@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07070d" />
+    <title>Supernova</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/ui/style.css" />
+  </head>
+  <body>
+    <canvas id="field"></canvas>
+    <div id="next" hidden><span id="next-label"></span><span id="next-piece"></span></div>
+    <div id="message" role="status">
+      <p id="message-title">Carregando…</p>
+      <p id="message-text"></p>
+      <button id="message-button" type="button" hidden></button>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

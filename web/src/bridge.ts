@@ -1,0 +1,64 @@
+// Único arquivo que conversa com o WASM.
+import init, { Bridge, type InitInput } from "./wasm/supernova_wasm.js";
+import wasmUrl from "./wasm/supernova_wasm_bg.wasm?url";
+
+/** `id, tipo, x, y, raio, contador` */
+export const BODY_FIELDS = 6;
+/** `código, tipo, x, y` */
+export const EVENT_FIELDS = 4;
+export const EVENT_FUSION = 1;
+export const EVENT_GAME_OVER = 2;
+
+export type Core = Omit<Bridge, "bodies_ptr" | "bodies_len" | "events_ptr" | "events_len">;
+
+export class Simulation {
+  readonly core: Core;
+  readonly limitRadius = Bridge.limit_radius();
+  readonly launchRadius = Bridge.launch_radius();
+  readonly maxBodies = Bridge.max_bodies();
+  readonly #bridge: Bridge;
+  readonly #memory: WebAssembly.Memory;
+  #floats: Float32Array;
+
+  constructor(memory: WebAssembly.Memory, seed: number) {
+    this.#memory = memory;
+    this.#floats = new Float32Array(memory.buffer);
+    this.#bridge = new Bridge(seed);
+    this.core = this.#bridge;
+  }
+
+  /**
+   * A memória do WASM inteira, como `f32`. Os dados ficam em `[bodiesStart, bodiesEnd)` e
+   * `[eventsStart, eventsEnd)`. Reler a cada quadro: se a memória crescer, a visão antiga morre.
+   */
+  get floats(): Float32Array {
+    if (this.#floats.buffer !== this.#memory.buffer) {
+      this.#floats = new Float32Array(this.#memory.buffer);
+    }
+    return this.#floats;
+  }
+
+  get bodiesStart(): number {
+    return this.#bridge.bodies_ptr() / 4;
+  }
+  get bodiesEnd(): number {
+    return this.bodiesStart + this.#bridge.bodies_len();
+  }
+  get eventsStart(): number {
+    return this.#bridge.events_ptr() / 4;
+  }
+  get eventsEnd(): number {
+    return this.eventsStart + this.#bridge.events_len();
+  }
+  get memoryBytes(): number {
+    return this.#memory.buffer.byteLength;
+  }
+}
+
+export async function loadSimulation(
+  seed: number,
+  source: InitInput | Promise<InitInput> = wasmUrl,
+): Promise<Simulation> {
+  const { memory } = await init({ module_or_path: source });
+  return new Simulation(memory, seed);
+}
