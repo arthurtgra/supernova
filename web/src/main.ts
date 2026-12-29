@@ -1,9 +1,20 @@
-import { EVENT_FIELDS, EVENT_FUSION, EVENT_GAME_OVER, loadSimulation, type Simulation } from "./bridge.ts";
+import {
+  EVENT_DECAY,
+  EVENT_FIELDS,
+  EVENT_FUSION,
+  EVENT_GAME_OVER,
+  EVENT_SUPERNOVA,
+  KIND_SILICON,
+  loadSimulation,
+  type Simulation,
+} from "./bridge.ts";
+import { DECAY_WAVE, SUPERNOVA_WAVE } from "./config.ts";
 import { FramePacer } from "./pacer.ts";
 import { Field } from "./render/field.ts";
 import { STRINGS } from "./strings.ts";
 import { DebugPanel } from "./ui/debug.ts";
-import { hideMessage, showGameOver, showLoadError, showNext } from "./ui/hud.ts";
+import { hideCard, showCard, showEra } from "./ui/cards.ts";
+import { hideMessage, onSupernova, showGameOver, showLoadError, updateHud } from "./ui/hud.ts";
 
 const newSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
@@ -33,27 +44,46 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     const before = debug ? performance.now() : 0;
     const active = sim.core.advance(elapsed);
     const between = debug ? performance.now() : 0;
-    readEvents();
-    showNext(sim.core.next());
-    field.draw(now, angle, aiming);
-    debug?.frame(now, between - before, performance.now() - between, !active);
+    readEvents(now);
+    updateHud(sim.core);
+    if (sim.core.supernova_value() > 0) showCard("supernova");
+    const animating = field.draw(now, angle, aiming);
+    const awake = active || animating;
+    debug?.frame(now, between - before, performance.now() - between, !awake);
 
-    lastFrame = active ? now : 0;
-    if (active) wake();
+    lastFrame = awake ? now : 0;
+    if (awake) wake();
     else pacer.pause();
   }
 
-  function readEvents(): void {
+  function readEvents(now: number): void {
     const { floats, eventsStart, eventsEnd } = sim;
     for (let at = eventsStart; at < eventsEnd; at += EVENT_FIELDS) {
-      if (floats[at] === EVENT_FUSION) field.addFusion(floats, at);
-      else if (floats[at] === EVENT_GAME_OVER) showGameOver(restart);
+      switch (floats[at]) {
+        case EVENT_FUSION:
+          field.addFusion(floats, at);
+          if (floats[at + 2] === KIND_SILICON) showCard("iron");
+          break;
+        case EVENT_SUPERNOVA:
+          field.addWave(SUPERNOVA_WAVE, 0, 0, now);
+          showEra(floats[at + 3]!);
+          break;
+        case EVENT_DECAY:
+          field.addWave(DECAY_WAVE, floats[at + 1]!, floats[at + 2]!, now);
+          break;
+        case EVENT_GAME_OVER:
+          hideCard();
+          showGameOver(sim.core, restart);
+          break;
+      }
     }
   }
 
   function restart(): void {
     sim.core.restart(newSeed());
     aiming = false;
+    field.reset();
+    hideCard();
     hideMessage();
     wake();
   }
@@ -84,6 +114,11 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
   });
   canvas.addEventListener("pointercancel", stopAiming);
   canvas.addEventListener("pointerleave", stopAiming);
+
+  onSupernova(() => {
+    sim.core.supernova();
+    wake();
+  });
 
   addEventListener("resize", () => {
     field.resize();

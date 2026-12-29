@@ -1,14 +1,17 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, Ticker, WebGLRenderer } from "pixi.js";
-import { BODY_FIELDS, type Simulation } from "../bridge.ts";
+import { BODY_FIELDS, KIND_IRON, KIND_URANIUM, type Simulation } from "../bridge.ts";
 import { FusionLayer } from "./fusion.ts";
+import { WaveLayer, type WaveStyle } from "./waves.ts";
 import {
   AIM_ALPHA,
   AIM_WIDTH,
   ATLAS_CELL,
+  ATLAS_COUNTS,
   COLORS,
   DANGER_PULSES_PER_SECOND,
   ELEMENTS,
   FIELD_MARGIN,
+  FOOTER_HEIGHT,
   HUD_HEIGHT,
   LIMIT_WIDTH,
   MAX_DENSITY,
@@ -21,6 +24,11 @@ export class Field {
   readonly #renderer: WebGLRenderer;
   readonly #textures: Texture[];
   readonly #fusions: FusionLayer;
+  /** Ferro em destaque: já dá para explodir. */
+  readonly #readyIron: Texture;
+  /** Urânio com cada contagem. */
+  readonly #uranium: Texture[];
+  readonly #waves = new WaveLayer();
   readonly #stage = new Container();
   /** Coordenadas do jogo: origem no núcleo, 1 = raio do limite. */
   readonly #world = new Container();
@@ -45,6 +53,8 @@ export class Field {
     this.#renderer = renderer;
     const atlas = createAtlas();
     this.#textures = atlas.bodies;
+    this.#readyIron = atlas.readyIron;
+    this.#uranium = atlas.uranium;
     this.#fusions = new FusionLayer(atlas.symbols);
     this.#aim.anchor.set(0, 0.5);
     this.#aim.tint = COLORS.aim;
@@ -57,7 +67,7 @@ export class Field {
       this.#bodies.push(sprite);
       this.#world.addChild(sprite);
     }
-    this.#world.addChild(this.#fusions.container, this.#held);
+    this.#world.addChild(this.#fusions.container, this.#waves.container, this.#held);
     this.#stage.addChild(this.#limit, this.#world);
     this.resize();
   }
@@ -72,9 +82,9 @@ export class Field {
     const { innerWidth: width, innerHeight: height } = window;
     this.#renderer.resize(width, height, Math.min(devicePixelRatio, MAX_DENSITY));
     const reach = this.#sim.launchRadius + FIELD_MARGIN;
-    const scale = Math.min(width, height - HUD_HEIGHT) / 2 / reach;
+    const scale = Math.min(width, height - HUD_HEIGHT - FOOTER_HEIGHT) / 2 / reach;
     this.#world.scale.set(scale);
-    this.#world.position.set(width / 2, HUD_HEIGHT + (height - HUD_HEIGHT) / 2);
+    this.#world.position.set(width / 2, HUD_HEIGHT + (height - HUD_HEIGHT - FOOTER_HEIGHT) / 2);
     this.#limit.position.copyFrom(this.#world.position);
     this.#limit
       .clear()
@@ -95,30 +105,46 @@ export class Field {
     this.#fusions.add(floats, at);
   }
 
-  draw(now: number, angle: number, aiming: boolean): void {
+  addWave(style: WaveStyle, x: number, y: number, now: number): void {
+    this.#waves.add(style, x, y, now);
+  }
+
+  reset(): void {
+    this.#waves.clear();
+  }
+
+  /** Devolve se ainda há efeito em andamento. */
+  draw(now: number, angle: number, aiming: boolean): boolean {
+    const animating = this.#waves.draw(now);
     this.#drawBodies();
     this.#drawLimit(now);
     this.#drawAim(angle, aiming);
     Ticker.system.update(now);
     this.#renderer.render(this.#stage);
+    return animating;
   }
 
   #drawBodies(): void {
     const { floats, bodiesStart, bodiesEnd } = this.#sim;
+    const explosive = this.#sim.core.supernova_value() > 0;
     let used = 0;
     this.#fusions.begin();
     for (let at = bodiesStart; at < bodiesEnd; at += BODY_FIELDS) {
       if (floats[at + 6]! < 1 && this.#fusions.draw(floats, at)) continue;
       const sprite = this.#bodies[used++]!;
-      this.#place(sprite, floats[at + 1]!, floats[at + 2]!, floats[at + 3]!, floats[at + 4]!);
+      const kind = floats[at + 1]!;
+      let texture = this.#textures[kind]!;
+      if (kind === KIND_IRON && explosive) texture = this.#readyIron;
+      else if (kind === KIND_URANIUM) texture = this.#uranium[floats[at + 5]!] ?? texture;
+      this.#place(sprite, texture, floats[at + 2]!, floats[at + 3]!, floats[at + 4]!);
       sprite.visible = true;
     }
     this.#fusions.end();
     for (; used < this.#bodies.length; used++) this.#bodies[used]!.visible = false;
   }
 
-  #place(sprite: Sprite, kind: number, x: number, y: number, radius: number): void {
-    sprite.texture = this.#textures[kind]!;
+  #place(sprite: Sprite, texture: Texture, x: number, y: number, radius: number): void {
+    sprite.texture = texture;
     sprite.position.set(x, y);
     sprite.scale.set((radius * 2) / ATLAS_CELL);
   }
@@ -141,7 +167,8 @@ export class Field {
     const uy = Math.sin(angle);
     this.#held.visible = playing;
     this.#held.alpha = core.is_ready() ? 1 : WAITING_ALPHA;
-    this.#place(this.#held, core.current(), ux * launchRadius, uy * launchRadius, core.current_radius());
+    const texture = this.#textures[core.current()]!;
+    this.#place(this.#held, texture, ux * launchRadius, uy * launchRadius, core.current_radius());
 
     this.#aim.visible = playing && aiming;
     if (!this.#aim.visible) return;
@@ -152,32 +179,71 @@ export class Field {
   }
 }
 
-/** Em uma textura só: círculos com símbolo na linha de cima, só os símbolos na de baixo. */
-function createAtlas(): { bodies: Texture[]; symbols: Texture[] } {
+interface Atlas {
+  bodies: Texture[];
+  symbols: Texture[];
+  readyIron: Texture;
+  uranium: Texture[];
+}
+
+/** Tudo em uma textura só, para o campo inteiro sair em uma chamada de desenho. */
+function createAtlas(): Atlas {
+  const columns = 8;
+  const cells = ELEMENTS.length * 2 + 1 + ATLAS_COUNTS + 1;
   const canvas = document.createElement("canvas");
-  canvas.width = ATLAS_CELL * ELEMENTS.length;
-  canvas.height = ATLAS_CELL * 2;
+  canvas.width = ATLAS_CELL * columns;
+  canvas.height = ATLAS_CELL * Math.ceil(cells / columns);
   const context = canvas.getContext("2d")!;
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.font = `700 ${ATLAS_CELL * 0.46}px system-ui, sans-serif`;
-  ELEMENTS.forEach(({ symbol, color }, index) => {
-    const x = (index + 0.5) * ATLAS_CELL;
+  const { source } = Texture.from(canvas);
+
+  let used = 0;
+  const cell = (paint: () => void): Texture => {
+    const x = (used % columns) * ATLAS_CELL;
+    const y = Math.floor(used++ / columns) * ATLAS_CELL;
+    context.save();
+    context.translate(x + ATLAS_CELL / 2, y + ATLAS_CELL / 2);
+    paint();
+    context.restore();
+    return new Texture({ source, frame: new Rectangle(x, y, ATLAS_CELL, ATLAS_CELL) });
+  };
+  const disc = (color: string, radius: number): void => {
     context.fillStyle = color;
     context.beginPath();
-    context.arc(x, ATLAS_CELL / 2, ATLAS_CELL / 2 - 1, 0, Math.PI * 2);
+    context.arc(0, 0, radius, 0, Math.PI * 2);
     context.fill();
+  };
+  const text = (value: string, size: number, y: number): void => {
+    context.font = `700 ${ATLAS_CELL * size}px system-ui, sans-serif`;
     context.fillStyle = COLORS.symbol;
-    context.fillText(symbol, x, ATLAS_CELL * 0.53);
-    context.fillText(symbol, x, ATLAS_CELL * 1.53);
+    context.fillText(value, 0, ATLAS_CELL * y);
+  };
+  const edge = ATLAS_CELL / 2 - 1;
+
+  const bodies = ELEMENTS.map(({ symbol, color }) =>
+    cell(() => {
+      disc(color, edge);
+      text(symbol, 0.46, 0.03);
+    }),
+  );
+  const symbols = ELEMENTS.map(({ symbol }) => cell(() => text(symbol, 0.46, 0.03)));
+  const iron = ELEMENTS[KIND_IRON]!;
+  const readyIron = cell(() => {
+    disc("#ffffff", edge);
+    disc(iron.color, edge * 0.88);
+    text(iron.symbol, 0.46, 0.03);
   });
-  const { source } = Texture.from(canvas);
+  const { symbol, color } = ELEMENTS[KIND_URANIUM]!;
+  const uranium = Array.from({ length: ATLAS_COUNTS + 1 }, (_, count) =>
+    cell(() => {
+      disc(color, edge);
+      text(symbol, 0.28, -0.24);
+      text(String(count), 0.5, 0.13);
+    }),
+  );
+
   source.autoGenerateMipmaps = true;
-  source.updateMipmaps();
-  const row = (y: number): Texture[] =>
-    ELEMENTS.map((_, index) => {
-      const frame = new Rectangle(index * ATLAS_CELL, y, ATLAS_CELL, ATLAS_CELL);
-      return new Texture({ source, frame });
-    });
-  return { bodies: row(0), symbols: row(ATLAS_CELL) };
+  source.update();
+  return { bodies, symbols, readyIron, uranium };
 }

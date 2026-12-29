@@ -16,6 +16,8 @@ pub struct Body {
     /// Passos que faltam para terminar de crescer.
     pub growth: u32,
     pub grace: u32,
+    /// Lançamentos que faltam para decair; só o urânio usa.
+    pub fuse: u32,
     /// Passos seguidos além do limite.
     pub outside: u32,
     /// Encostou em alguém neste passo.
@@ -41,11 +43,16 @@ impl Body {
             target_radius: radius,
             growth: 0,
             grace: 0,
+            fuse: 0,
             outside: 0,
             touching: false,
             rest_x: x,
             rest_y: y,
         }
+    }
+
+    pub fn touches(&self, other: &Body, tolerance: f32) -> bool {
+        hypot(self.x - other.x, self.y - other.y) <= self.radius + other.radius + tolerance
     }
 
     pub fn is_outside(&self) -> bool {

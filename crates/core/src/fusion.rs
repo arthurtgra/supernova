@@ -1,5 +1,4 @@
 use crate::config::*;
-use crate::events::Event;
 use crate::physics::{Body, Contact, hypot};
 
 #[derive(Clone, Copy, Debug)]
@@ -9,6 +8,13 @@ pub struct Candidate {
     high_id: u32,
 }
 
+/// Uma fusão que acabou de acontecer: a partícula criada e as duas que sumiram.
+pub struct Fused {
+    pub born: Body,
+    pub parents: [Body; 2],
+    pub touching_gold: bool,
+}
+
 /// Cada partícula participa de no máximo uma fusão por passo: vence o par mais próximo e, no
 /// empate, o de menor ID.
 pub fn step(
@@ -16,7 +22,7 @@ pub fn step(
     contacts: &[Contact],
     candidates: &mut Vec<Candidate>,
     next_id: &mut u32,
-    mut emit: impl FnMut(Event),
+    mut emit: impl FnMut(Fused),
 ) {
     candidates.clear();
     for &(i, j) in contacts {
@@ -55,11 +61,14 @@ pub fn step(
         born.vy = (a.vy + b.vy) / 2.0;
         born.radius = a.radius;
         born.growth = GROWTH;
-        emit(Event::Fusion {
-            id: born.id,
-            parent: a.kind,
-            radius: a.radius,
-            from: [a.x, a.y, b.x, b.y],
+        let touching_gold = bodies.iter().any(|gold| {
+            gold.kind == Kind::Gold
+                && (gold.touches(&a, GOLD_TOLERANCE) || gold.touches(&b, GOLD_TOLERANCE))
+        });
+        emit(Fused {
+            born,
+            parents: [a, b],
+            touching_gold,
         });
         bodies.remove(i.max(j));
         bodies.remove(i.min(j));

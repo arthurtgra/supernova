@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod config;
+mod eras;
 pub mod events;
 mod fusion;
 mod physics;

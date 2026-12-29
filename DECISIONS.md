@@ -36,3 +36,21 @@ Feitas em sequência, sem a pausa entre elas, a pedido do usuário.
 
 ### Pendente
 - `advance` no celular de teste: abrir `?debug=1`, tocar em "60 corpos" e ler `wasm p95` (meta: 2 ms).
+
+## Fase 2 (2026-12-29)
+
+### Regras
+- **Combo:** a primeira fusão vale x1 e cada uma a menos de 800 ms da anterior soma 1, até x5.
+- **Ouro:** vale o dobro se qualquer uma das duas partículas estava encostada nele. Multiplica junto com o combo.
+- **Ouro e urânio entram** caindo da órbita de lançamento, em ângulo sorteado.
+- **Urânio:** a contagem baixa a cada lançamento. Ao zerar, evolui os dois vizinhos elegíveis mais próximos, que dão os pontos do elemento criado, sem combo nem ouro.
+- **Supernova** zera a contagem de derrota e dá 1 s de tolerância a quem sobrou. Sem isso, a virada no último instante falharia. Os pontos dela não usam o combo.
+- **Era 4 em diante, provisório até a Fase 4:** ouro e urânio juntos, com as chances de lançamento do plano.
+
+### Apresentação
+- Com 3 ferros, eles ganham borda branca fixa. Pulsar manteria o laço acordado, o que o plano proíbe.
+- Cartões não bloqueiam o jogo e ficam em `localStorage` como vistos. Além de ouro e urânio, há um no primeiro ferro e outro na primeira supernova disponível.
+- A explosão é um anel simples. O efeito completo é da Fase 4.
+
+### Para a Fase 3
+- Um robô que mira em iguais e explode com 3 ferros chegou à era 322 em uma partida (uma semente só, sem amostra). A meta do plano é mediana de 2 a 4 supernovas: o jogo está fácil demais.

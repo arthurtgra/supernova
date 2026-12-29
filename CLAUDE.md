@@ -2,7 +2,7 @@
 
 Jogo de fusão de partículas para celular (nome provisório). Especificação completa: `PLANO-SUPERNOVA.md` — ler antes de implementar.
 
-**Estado:** Fases 0 e 1 prontas, aprovadas pelo usuário no celular; fusão orgânica e correção de fluidez aguardam novo teste. Próxima: Fase 2, só depois do aval do usuário.
+**Estado:** Fases 0 a 2 prontas; a Fase 2 aguarda teste no celular. Próxima: Fase 3 (equilíbrio), só depois do aval do usuário. O jogo está fácil demais: ver `DECISIONS.md`.
 Publicado em https://arthurtgra.github.io/supernova/ (`?debug=1` mostra o painel de desempenho).
 
 ## Forma de trabalho

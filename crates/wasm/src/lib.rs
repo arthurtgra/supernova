@@ -31,6 +31,23 @@ impl Bridge {
         self.game.launch(angle);
     }
 
+    pub fn supernova(&mut self) {
+        self.game.supernova();
+    }
+    /// Pontos que a supernova daria agora; 0 se não está disponível.
+    pub fn supernova_value(&self) -> u32 {
+        self.game.supernova_value()
+    }
+    pub fn score(&self) -> u32 {
+        self.game.score()
+    }
+    pub fn era(&self) -> u32 {
+        self.game.era()
+    }
+    pub fn combo(&self) -> u32 {
+        self.game.combo()
+    }
+
     pub fn advance(&mut self, dt_ms: f32) -> bool {
         let active = self.game.advance(dt_ms);
         self.sync();

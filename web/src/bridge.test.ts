@@ -61,7 +61,8 @@ describe("ponte com o WASM", () => {
     while (!sim.core.is_over()) {
       const input = inputs[next];
       if (input && input[0] === sim.core.steps()) {
-        sim.core.launch(input[1]! / 1024);
+        if (input[1] === 9999) sim.core.supernova();
+        else sim.core.launch(input[1]! / 1024);
         next++;
       }
       sim.core.advance(STEP_MS);

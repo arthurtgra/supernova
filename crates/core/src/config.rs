@@ -15,8 +15,28 @@ pub const LAUNCH_RADIUS: f32 = 1.08;
 /// Velocidade inicial: a resposta ao toque tem que ser imediata.
 pub const LAUNCH_SPEED: f32 = 1.4;
 pub const LAUNCH_COOLDOWN: u32 = steps(350);
-/// Chances de H, He e C, em porcentagem.
-pub const LAUNCH_WEIGHTS: [u32; 3] = [60, 30, 10];
+/// Chances de H, He e C, em porcentagem, por era. A última vale para as seguintes.
+pub const LAUNCH_WEIGHTS: [[u32; 3]; 5] = [
+    [60, 30, 10],
+    [55, 32, 13],
+    [50, 35, 15],
+    [45, 37, 18],
+    [40, 40, 20],
+];
+
+/// Cada fusão a menos deste tempo da anterior aumenta o multiplicador.
+pub const COMBO_WINDOW: u32 = steps(800);
+pub const COMBO_MAX: u32 = 5;
+pub const GOLD_MULTIPLIER: u32 = 2;
+
+pub const SUPERNOVA_MIN_IRON: u32 = 3;
+pub const SUPERNOVA_POINTS: u32 = 100;
+
+/// Lançamentos até o urânio decair.
+pub const URANIUM_FUSE: u32 = 8;
+/// Lançamentos entre um urânio e o próximo.
+pub const URANIUM_INTERVAL: u32 = 12;
+pub const URANIUM_TARGETS: usize = 2;
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +47,8 @@ pub enum Kind {
     Oxygen,
     Silicon,
     Iron,
+    Gold,
+    Uranium,
 }
 
 impl Kind {
@@ -38,7 +60,25 @@ impl Kind {
             Kind::Oxygen => 0.160,
             Kind::Silicon => 0.200,
             Kind::Iron => 0.240,
+            Kind::Gold => 0.140,
+            Kind::Uranium => 0.130,
         }
+    }
+
+    /// Pontos ao ser criado.
+    pub const fn points(self) -> u32 {
+        match self {
+            Kind::Helium => 2,
+            Kind::Carbon => 5,
+            Kind::Oxygen => 12,
+            Kind::Silicon => 30,
+            Kind::Iron => 80,
+            Kind::Hydrogen | Kind::Gold | Kind::Uranium => 0,
+        }
+    }
+
+    pub const fn survives_supernova(self) -> bool {
+        matches!(self, Kind::Carbon | Kind::Oxygen | Kind::Silicon)
     }
 
     pub const fn fused(self) -> Option<Kind> {
@@ -48,13 +88,17 @@ impl Kind {
             Kind::Carbon => Some(Kind::Oxygen),
             Kind::Oxygen => Some(Kind::Silicon),
             Kind::Silicon => Some(Kind::Iron),
-            Kind::Iron => None,
+            Kind::Iron | Kind::Gold | Kind::Uranium => None,
         }
     }
 }
 
 /// Folga em que duas partículas já contam como encostadas.
 pub const TOUCH_TOLERANCE: f32 = 0.004;
+/// Folga para uma fusão contar como encostada no ouro.
+pub const GOLD_TOLERANCE: f32 = 0.012;
+/// Folga para o urânio alcançar um vizinho.
+pub const URANIUM_TOLERANCE: f32 = 0.012;
 /// Tempo em que a partícula criada cresce até o raio final, sem poder se fundir.
 pub const GROWTH: u32 = steps(250);
 
