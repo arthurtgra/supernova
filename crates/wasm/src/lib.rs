@@ -1,10 +1,8 @@
 //! Ponte fina: expõe `supernova-core` ao navegador com dados em blocos de `f32`.
-use supernova_core::Game;
 use supernova_core::config::{LAUNCH_RADIUS, LIMIT_RADIUS, MAX_BODIES};
 use supernova_core::events::{EVENT_FIELDS, MAX_EVENTS};
+use supernova_core::{BODY_FIELDS, Game};
 use wasm_bindgen::prelude::*;
-
-const BODY_FIELDS: usize = 6;
 
 #[wasm_bindgen]
 pub struct Bridge {

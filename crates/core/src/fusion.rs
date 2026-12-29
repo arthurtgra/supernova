@@ -56,9 +56,10 @@ pub fn step(
         born.radius = a.radius;
         born.growth = GROWTH;
         emit(Event::Fusion {
-            kind,
-            x: born.x,
-            y: born.y,
+            id: born.id,
+            parent: a.kind,
+            radius: a.radius,
+            from: [a.x, a.y, b.x, b.y],
         });
         bodies.remove(i.max(j));
         bodies.remove(i.min(j));

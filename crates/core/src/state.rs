@@ -4,7 +4,7 @@ use crate::fusion::{self, Candidate};
 use crate::physics::{self, Body, Contact, hypot};
 use crate::rng::Rng;
 
-pub const BODY_FIELDS: usize = 6;
+pub const BODY_FIELDS: usize = 7;
 
 #[derive(Clone, Debug)]
 pub struct Game {
@@ -174,6 +174,8 @@ impl Game {
             ux * LAUNCH_RADIUS,
             uy * LAUNCH_RADIUS,
         );
+        body.vx = -ux * LAUNCH_SPEED;
+        body.vy = -uy * LAUNCH_SPEED;
         body.grace = LAUNCH_GRACE;
         self.next_id += 1;
         self.bodies.push(body);
@@ -226,17 +228,26 @@ impl Game {
         }
     }
 
-    /// `id, tipo, x, y, raio, contador` de cada partícula, em sequência.
+    /// `id, tipo, x, y, raio, contador, crescimento` de cada partícula, em sequência.
+    ///
+    /// A posição fica entre os dois últimos passos, conforme o tempo ainda não simulado: assim o
+    /// movimento é contínuo em qualquer taxa de quadros. O crescimento vai de 0 a 1.
     pub fn write_bodies(&self, out: &mut Vec<f32>) {
         out.clear();
+        let ahead = if self.is_active() {
+            self.pending.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
         for b in &self.bodies {
             let fields: [f32; BODY_FIELDS] = [
                 b.id as f32,
                 f32::from(b.kind as u8),
-                b.x,
-                b.y,
+                b.previous_x + (b.x - b.previous_x) * ahead,
+                b.previous_y + (b.y - b.previous_y) * ahead,
                 b.radius,
                 b.outside as f32,
+                1.0 - (b.growth as f32 - ahead).max(0.0) / GROWTH as f32,
             ];
             out.extend_from_slice(&fields);
         }
@@ -318,8 +329,8 @@ mod tests {
         for _ in 0..seconds * STEPS_PER_SECOND {
             let active = game.advance(STEP_MS);
             for event in game.events() {
-                if let Event::Fusion { kind, .. } = event {
-                    fusions.push(*kind);
+                if let Event::Fusion { parent, .. } = event {
+                    fusions.extend(parent.fused());
                 }
             }
             if !active {
@@ -509,6 +520,28 @@ mod tests {
         assert!(game.steps() < 6 * STEPS_PER_SECOND, "{}", game.steps());
         assert!(worst_overlap(&game) < 0.08, "{}", worst_overlap(&game));
         assert!(!game.bodies().iter().any(Body::is_outside));
+    }
+
+    #[test]
+    fn drawn_motion_does_not_depend_on_frame_pacing() {
+        let drawn = |frames: &[f32]| {
+            let mut game = Game::new(1);
+            game.launch(0.0);
+            for &frame in frames {
+                game.advance(frame);
+            }
+            let mut out = Vec::new();
+            game.write_bodies(&mut out);
+            out[2]
+        };
+        // 200 ms em telas de 60 Hz, 90 Hz com quadros perdidos e 144 Hz.
+        let steady = drawn(&[1000.0 / 60.0; 12]);
+        for other in [
+            drawn(&[100.0 / 9.0, 200.0 / 9.0].repeat(6)),
+            drawn(&[200.0 / 29.0; 29]),
+        ] {
+            assert!((other - steady).abs() < 5e-4, "{other} {steady}");
+        }
     }
 
     #[test]

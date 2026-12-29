@@ -9,4 +9,4 @@ mod rng;
 mod state;
 
 pub use physics::Body;
-pub use state::Game;
+pub use state::{BODY_FIELDS, Game};

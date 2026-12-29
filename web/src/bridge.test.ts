@@ -13,7 +13,7 @@ beforeEach(async () => {
 describe("ponte com o WASM", () => {
   it("lê as partículas direto da memória", () => {
     sim.core.launch(0);
-    expect(sim.core.advance(STEP_MS)).toBe(true);
+    expect(sim.core.advance(1.5 * STEP_MS)).toBe(true);
     const body = sim.floats.subarray(sim.bodiesStart, sim.bodiesEnd);
     expect(body.length).toBe(BODY_FIELDS);
     expect(body[0]).toBe(1);

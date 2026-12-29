@@ -6,6 +6,9 @@ pub struct Body {
     pub kind: Kind,
     pub x: f32,
     pub y: f32,
+    /// Posição no passo anterior, para desenhar entre dois passos.
+    pub previous_x: f32,
+    pub previous_y: f32,
     pub vx: f32,
     pub vy: f32,
     pub radius: f32,
@@ -30,6 +33,8 @@ impl Body {
             kind,
             x,
             y,
+            previous_x: x,
+            previous_y: y,
             vx: 0.0,
             vy: 0.0,
             radius,
@@ -66,6 +71,8 @@ pub fn step(bodies: &mut [Body], contacts: &mut Vec<Contact>) {
             b.radius += (b.target_radius - b.radius) / b.growth as f32;
             b.growth -= 1;
         }
+        b.previous_x = b.x;
+        b.previous_y = b.y;
         b.touching = false;
         apply_forces(b);
     }

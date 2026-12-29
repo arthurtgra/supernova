@@ -12,6 +12,8 @@ const fn steps(ms: u32) -> u32 {
 pub const LIMIT_RADIUS: f32 = 1.0;
 /// Distância do centro em que a partícula é lançada.
 pub const LAUNCH_RADIUS: f32 = 1.08;
+/// Velocidade inicial: a resposta ao toque tem que ser imediata.
+pub const LAUNCH_SPEED: f32 = 1.4;
 pub const LAUNCH_COOLDOWN: u32 = steps(350);
 /// Chances de H, He e C, em porcentagem.
 pub const LAUNCH_WEIGHTS: [u32; 3] = [60, 30, 10];
@@ -54,7 +56,7 @@ impl Kind {
 /// Folga em que duas partículas já contam como encostadas.
 pub const TOUCH_TOLERANCE: f32 = 0.004;
 /// Tempo em que a partícula criada cresce até o raio final, sem poder se fundir.
-pub const GROWTH: u32 = steps(100);
+pub const GROWTH: u32 = steps(250);
 
 pub const DEFEAT: u32 = steps(2000);
 pub const LAUNCH_GRACE: u32 = steps(1000);

@@ -1,17 +1,16 @@
-import { EVENT_FIELDS, EVENT_GAME_OVER, loadSimulation, type Simulation } from "./bridge.ts";
-import { MIN_FRAME_MS } from "./config.ts";
+import { EVENT_FIELDS, EVENT_FUSION, EVENT_GAME_OVER, loadSimulation, type Simulation } from "./bridge.ts";
+import { FramePacer } from "./pacer.ts";
 import { Field } from "./render/field.ts";
 import { STRINGS } from "./strings.ts";
 import { DebugPanel } from "./ui/debug.ts";
 import { hideMessage, showGameOver, showLoadError, showNext } from "./ui/hud.ts";
 
-const FRAME_60 = 1000 / 60;
 const newSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
 function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
   let request = 0;
   let lastFrame = 0;
-  let nextFrame = 0;
+  const pacer = new FramePacer();
   let angle = -Math.PI / 2;
   let aiming = false;
   const debug = new URLSearchParams(location.search).has("debug")
@@ -25,14 +24,11 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
 
   function frame(now: number): void {
     request = 0;
-    if (now < nextFrame - 1) {
+    if (!pacer.shouldDraw(now)) {
       wake();
       return;
     }
-    nextFrame = nextFrame + MIN_FRAME_MS < now ? now + MIN_FRAME_MS : nextFrame + MIN_FRAME_MS;
-    let elapsed = lastFrame === 0 ? FRAME_60 : now - lastFrame;
-    // Arredonda a oscilação do relógio: dois passos por quadro a 60 Hz, sempre.
-    if (Math.abs(elapsed - FRAME_60) < 1.5) elapsed = FRAME_60;
+    const elapsed = lastFrame === 0 ? pacer.frameMs : now - lastFrame;
 
     const before = debug ? performance.now() : 0;
     const active = sim.core.advance(elapsed);
@@ -44,12 +40,14 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
 
     lastFrame = active ? now : 0;
     if (active) wake();
+    else pacer.pause();
   }
 
   function readEvents(): void {
     const { floats, eventsStart, eventsEnd } = sim;
     for (let at = eventsStart; at < eventsEnd; at += EVENT_FIELDS) {
-      if (floats[at] === EVENT_GAME_OVER) showGameOver(restart);
+      if (floats[at] === EVENT_FUSION) field.addFusion(floats, at);
+      else if (floats[at] === EVENT_GAME_OVER) showGameOver(restart);
     }
   }
 
@@ -95,6 +93,7 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     cancelAnimationFrame(request);
     request = 0;
     lastFrame = 0;
+    pacer.pause();
     wake();
   });
   canvas.addEventListener("webglcontextrestored", wake);

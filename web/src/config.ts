@@ -19,8 +19,7 @@ export const COLORS = {
 } as const;
 
 export const MAX_DENSITY = 2;
-/** Um pouco menos que 1/60 s, para não pular quadros em telas de 60 Hz. */
-export const MIN_FRAME_MS = 16.6;
+export const TARGET_FRAME_MS = 1000 / 60;
 
 export const HUD_HEIGHT = 64;
 /** Espaço além da órbita de lançamento, em raios do limite, para caber a partícula. */
@@ -31,3 +30,16 @@ export const AIM_ALPHA = 0.35;
 export const WAITING_ALPHA = 0.3;
 export const DANGER_PULSES_PER_SECOND = 2;
 export const ATLAS_CELL = 160;
+
+/** Fusão orgânica. Tempos em fração do crescimento, cuja duração é regra do Rust. */
+export const FUSION = {
+  /** Fusões desenhadas ao mesmo tempo; as demais aparecem sem animação. */
+  max: 12,
+  /** Quando os dois lóbulos viram um só. */
+  joined: 0.62,
+  /** Largura do pescoço, em raios da partícula original. */
+  neck: 1.9,
+  /** Balanço depois da união. */
+  wobble: 0.13,
+  flash: 0.75,
+} as const;

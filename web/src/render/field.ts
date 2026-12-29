@@ -1,5 +1,6 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, Ticker, WebGLRenderer } from "pixi.js";
 import { BODY_FIELDS, type Simulation } from "../bridge.ts";
+import { FusionLayer } from "./fusion.ts";
 import {
   AIM_ALPHA,
   AIM_WIDTH,
@@ -18,7 +19,8 @@ import {
 export class Field {
   readonly #sim: Simulation;
   readonly #renderer: WebGLRenderer;
-  readonly #textures = createAtlas();
+  readonly #textures: Texture[];
+  readonly #fusions: FusionLayer;
   readonly #stage = new Container();
   /** Coordenadas do jogo: origem no núcleo, 1 = raio do limite. */
   readonly #world = new Container();
@@ -41,6 +43,9 @@ export class Field {
   private constructor(sim: Simulation, renderer: WebGLRenderer) {
     this.#sim = sim;
     this.#renderer = renderer;
+    const atlas = createAtlas();
+    this.#textures = atlas.bodies;
+    this.#fusions = new FusionLayer(atlas.symbols);
     this.#aim.anchor.set(0, 0.5);
     this.#aim.tint = COLORS.aim;
     this.#aim.alpha = AIM_ALPHA;
@@ -52,7 +57,7 @@ export class Field {
       this.#bodies.push(sprite);
       this.#world.addChild(sprite);
     }
-    this.#world.addChild(this.#held);
+    this.#world.addChild(this.#fusions.container, this.#held);
     this.#stage.addChild(this.#limit, this.#world);
     this.resize();
   }
@@ -85,6 +90,11 @@ export class Field {
     return Math.hypot(dx, dy) < 12 ? null : Math.atan2(dy, dx);
   }
 
+  /** Registra a fusão descrita pelo evento em `floats[at...]`. */
+  addFusion(floats: Float32Array, at: number): void {
+    this.#fusions.add(floats, at);
+  }
+
   draw(now: number, angle: number, aiming: boolean): void {
     this.#drawBodies();
     this.#drawLimit(now);
@@ -96,11 +106,14 @@ export class Field {
   #drawBodies(): void {
     const { floats, bodiesStart, bodiesEnd } = this.#sim;
     let used = 0;
+    this.#fusions.begin();
     for (let at = bodiesStart; at < bodiesEnd; at += BODY_FIELDS) {
+      if (floats[at + 6]! < 1 && this.#fusions.draw(floats, at)) continue;
       const sprite = this.#bodies[used++]!;
       this.#place(sprite, floats[at + 1]!, floats[at + 2]!, floats[at + 3]!, floats[at + 4]!);
       sprite.visible = true;
     }
+    this.#fusions.end();
     for (; used < this.#bodies.length; used++) this.#bodies[used]!.visible = false;
   }
 
@@ -139,11 +152,11 @@ export class Field {
   }
 }
 
-/** Um círculo com símbolo por elemento, em uma textura só. */
-function createAtlas(): Texture[] {
+/** Em uma textura só: círculos com símbolo na linha de cima, só os símbolos na de baixo. */
+function createAtlas(): { bodies: Texture[]; symbols: Texture[] } {
   const canvas = document.createElement("canvas");
   canvas.width = ATLAS_CELL * ELEMENTS.length;
-  canvas.height = ATLAS_CELL;
+  canvas.height = ATLAS_CELL * 2;
   const context = canvas.getContext("2d")!;
   context.textAlign = "center";
   context.textBaseline = "middle";
@@ -156,12 +169,15 @@ function createAtlas(): Texture[] {
     context.fill();
     context.fillStyle = COLORS.symbol;
     context.fillText(symbol, x, ATLAS_CELL * 0.53);
+    context.fillText(symbol, x, ATLAS_CELL * 1.53);
   });
   const { source } = Texture.from(canvas);
   source.autoGenerateMipmaps = true;
   source.updateMipmaps();
-  return ELEMENTS.map(
-    (_, index) =>
-      new Texture({ source, frame: new Rectangle(index * ATLAS_CELL, 0, ATLAS_CELL, ATLAS_CELL) }),
-  );
+  const row = (y: number): Texture[] =>
+    ELEMENTS.map((_, index) => {
+      const frame = new Rectangle(index * ATLAS_CELL, y, ATLAS_CELL, ATLAS_CELL);
+      return new Texture({ source, frame });
+    });
+  return { bodies: row(0), symbols: row(ATLAS_CELL) };
 }

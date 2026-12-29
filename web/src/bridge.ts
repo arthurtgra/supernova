@@ -2,10 +2,10 @@
 import init, { Bridge, type InitInput } from "./wasm/supernova_wasm.js";
 import wasmUrl from "./wasm/supernova_wasm_bg.wasm?url";
 
-/** `id, tipo, x, y, raio, contador` */
-export const BODY_FIELDS = 6;
-/** `código, tipo, x, y` */
-export const EVENT_FIELDS = 4;
+/** `id, tipo, x, y, raio, contador, crescimento` */
+export const BODY_FIELDS = 7;
+/** `código, id, tipo, raio, xa, ya, xb, yb` */
+export const EVENT_FIELDS = 8;
 export const EVENT_FUSION = 1;
 export const EVENT_GAME_OVER = 2;
 
