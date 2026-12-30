@@ -2,6 +2,7 @@
 use supernova_core::config::{LAUNCH_RADIUS, LIMIT_RADIUS, MAX_BODIES};
 use supernova_core::events::{EVENT_FIELDS, MAX_EVENTS};
 use supernova_core::{BODY_FIELDS, Game};
+use supernova_grains::Grains;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -9,6 +10,7 @@ pub struct Bridge {
     game: Game,
     bodies: Vec<f32>,
     events: Vec<f32>,
+    grains: Option<Grains>,
 }
 
 #[wasm_bindgen]
@@ -19,12 +21,16 @@ impl Bridge {
             game: Game::new(seed),
             bodies: Vec::with_capacity(MAX_BODIES * BODY_FIELDS),
             events: Vec::with_capacity(MAX_EVENTS * EVENT_FIELDS),
+            grains: None,
         }
     }
 
     pub fn restart(&mut self, seed: u32) {
         self.game = Game::new(seed);
         self.sync();
+        if let Some(grains) = &mut self.grains {
+            grains.clear();
+        }
     }
 
     pub fn launch(&mut self, angle: f32) {
@@ -59,7 +65,42 @@ impl Bridge {
     pub fn advance(&mut self, dt_ms: f32) -> bool {
         let active = self.game.advance(dt_ms);
         self.sync();
-        active
+        let moving = self
+            .grains
+            .as_mut()
+            .is_some_and(|grains| grains.update(&self.bodies, self.game.events(), dt_ms / 1000.0));
+        active || moving
+    }
+
+    /// Liga as peças de grãos. `colors` em 0xRRGGBB, na ordem de `Kind`; `implosion` em segundos.
+    pub fn grains_enable(&mut self, colors: &[u32], implosion: f32, calm: bool) {
+        self.grains = Some(Grains::new(colors, implosion, calm));
+    }
+    /// Quadro em grãos, posição do núcleo nele e grãos por raio do limite.
+    pub fn grains_resize(&mut self, columns: usize, rows: usize, x: f32, y: f32, density: f32) {
+        if let Some(grains) = &mut self.grains {
+            grains.resize(columns, rows, [x, y], density);
+            grains.update(&self.bodies, &[], 0.0);
+        }
+    }
+    /// Pinta o quadro, com a peça da vez em `x, y`.
+    pub fn grains_paint(&mut self, x: f32, y: f32, size: f32, alpha: f32) {
+        if let Some(grains) = &mut self.grains {
+            let held = (!self.game.is_over()).then(|| (self.game.current(), [x, y, size, alpha]));
+            grains.paint(held, self.game.supernova_value() > 0);
+        }
+    }
+    /// RGBA, um byte por canal.
+    pub fn grains_ptr(&self) -> *const u8 {
+        self.grains
+            .as_ref()
+            .map_or(std::ptr::null(), |g| g.pixels().as_ptr())
+    }
+    pub fn grains_len(&self) -> usize {
+        self.grains.as_ref().map_or(0, |g| g.pixels().len())
+    }
+    pub fn grains_count(&self) -> usize {
+        self.grains.as_ref().map_or(0, Grains::len)
     }
 
     pub fn preview(&self, angle: f32) -> f32 {

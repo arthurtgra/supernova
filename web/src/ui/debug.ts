@@ -60,6 +60,7 @@ export class DebugPanel {
       `js p95   ${this.#quantile(this.#draw, 0.95).toFixed(2)} ms`,
       `memória  ${(this.#sim.memoryBytes / 1024).toFixed(0)} KiB`,
       `corpos   ${bodies}`,
+      `grãos    ${this.#sim.core.grains_count()}`,
       `desenhos ${this.#drawCalls}`,
     ].join("\n");
   }

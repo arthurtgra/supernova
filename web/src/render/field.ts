@@ -1,6 +1,7 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, Ticker, WebGLRenderer } from "pixi.js";
 import { BODY_FIELDS, KIND_IRON, KIND_URANIUM, type Simulation } from "../bridge.ts";
 import { FusionLayer } from "./fusion.ts";
+import { GrainLayer } from "./grains.ts";
 import { Effects } from "./effects.ts";
 import {
   AIM_ALPHA,
@@ -12,6 +13,7 @@ import {
   ELEMENTS,
   FIELD_MARGIN,
   FOOTER_HEIGHT,
+  GRAINS,
   HELD_POP_MS,
   HUD_HEIGHT,
   LIMIT_WIDTH,
@@ -24,6 +26,9 @@ export class Field {
   readonly #sim: Simulation;
   readonly #renderer: WebGLRenderer;
   readonly #textures: Texture[];
+  readonly #symbols: Texture[];
+  /** Peças de grãos no lugar de discos. */
+  readonly #grains: GrainLayer | null;
   readonly #fusions: FusionLayer;
   /** Ferro em destaque: já dá para explodir. */
   readonly #readyIron: Texture;
@@ -45,23 +50,25 @@ export class Field {
   #heldSince = -Infinity;
   readonly #calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-  static async create(sim: Simulation, canvas: HTMLCanvasElement): Promise<Field> {
+  static async create(sim: Simulation, canvas: HTMLCanvasElement, grains: boolean): Promise<Field> {
     // O PixiJS mantém um requestAnimationFrame próprio e eterno; quem manda aqui é o nosso laço.
     Ticker.system.autoStart = false;
     Ticker.system.stop();
     const renderer = new WebGLRenderer();
     await renderer.init({ canvas, antialias: true, background: COLORS.background });
-    return new Field(sim, renderer);
+    return new Field(sim, renderer, grains);
   }
 
-  private constructor(sim: Simulation, renderer: WebGLRenderer) {
+  private constructor(sim: Simulation, renderer: WebGLRenderer, grains: boolean) {
     this.#sim = sim;
     this.#renderer = renderer;
-    const atlas = createAtlas();
+    this.#grains = grains ? new GrainLayer(sim) : null;
+    const atlas = createAtlas(grains);
     this.#textures = atlas.bodies;
+    this.#symbols = atlas.symbols;
     this.#readyIron = atlas.readyIron;
     this.#uranium = atlas.uranium;
-    this.effects = new Effects(sim.maxBodies);
+    this.effects = new Effects(sim.maxBodies, grains);
     this.#fusions = new FusionLayer(atlas.symbols);
     this.#aim.anchor.set(0, 0.5);
     this.#aim.tint = COLORS.aim;
@@ -75,7 +82,9 @@ export class Field {
       this.#world.addChild(sprite);
     }
     this.#world.addChild(this.#fusions.container, this.effects.container, this.#held);
-    this.#stage.addChild(this.#limit, this.#world);
+    this.#stage.addChild(this.#limit);
+    if (this.#grains) this.#stage.addChild(this.#grains.sprite);
+    this.#stage.addChild(this.#world);
     this.resize();
   }
 
@@ -87,7 +96,8 @@ export class Field {
 
   resize(): void {
     const { innerWidth: width, innerHeight: height } = window;
-    this.#renderer.resize(width, height, Math.min(devicePixelRatio, MAX_DENSITY));
+    const ratio = Math.min(devicePixelRatio, MAX_DENSITY);
+    this.#renderer.resize(width, height, ratio);
     const reach = this.#sim.launchRadius + FIELD_MARGIN;
     const scale = Math.min(width, height - HUD_HEIGHT - FOOTER_HEIGHT) / 2 / reach;
     this.#world.scale.set(scale);
@@ -98,6 +108,7 @@ export class Field {
       .circle(0, 0, this.#sim.limitRadius * scale)
       .stroke({ width: LIMIT_WIDTH, color: 0xffffff });
     this.#aim.height = AIM_WIDTH / scale;
+    this.#grains?.resize(width, height, this.#centerX, this.#centerY, scale, ratio);
   }
 
   /** Ângulo do ponto da tela visto do núcleo; `null` em cima dele. */
@@ -109,7 +120,7 @@ export class Field {
 
   /** Registra a fusão descrita pelo evento em `floats[at...]`. */
   addFusion(floats: Float32Array, at: number): void {
-    this.#fusions.add(floats, at);
+    if (!this.#grains) this.#fusions.add(floats, at);
   }
 
   supernova(now: number): void {
@@ -129,12 +140,31 @@ export class Field {
     const scale = this.#world.scale.x;
     this.#world.position.set(this.#centerX + shakeX * scale, this.#centerY + shakeY * scale);
     this.#limit.position.copyFrom(this.#world.position);
-    this.#drawBodies();
+    this.#grains?.sprite.position.set(shakeX * scale, shakeY * scale);
+    if (this.#grains) this.#drawSymbols();
+    else this.#drawBodies();
     this.#drawLimit(now);
     const popping = this.#drawAim(now, angle, aiming);
     Ticker.system.update(now);
     this.#renderer.render(this.#stage);
     return animating || popping;
+  }
+
+  /** Só as letras: o corpo da peça são os grãos. */
+  #drawSymbols(): void {
+    const { floats, bodiesStart, bodiesEnd } = this.#sim;
+    const playing = !this.#sim.core.is_over();
+    let used = 0;
+    for (let at = bodiesStart; playing && at < bodiesEnd; at += BODY_FIELDS) {
+      const sprite = this.#bodies[used++]!;
+      const kind = floats[at + 1]!;
+      const counting = kind === KIND_URANIUM ? this.#uranium[floats[at + 5]!] : undefined;
+      const texture = counting ?? this.#symbols[kind]!;
+      this.#place(sprite, texture, floats[at + 2]!, floats[at + 3]!, floats[at + 4]!);
+      sprite.alpha = floats[at + 6]! ** 2 * GRAINS.symbolAlpha;
+      sprite.visible = true;
+    }
+    for (; used < this.#bodies.length; used++) this.#bodies[used]!.visible = false;
   }
 
   #drawBodies(): void {
@@ -187,8 +217,9 @@ export class Field {
     // Passa do tamanho e volta.
     const size = this.#calmMotion.matches ? 1 : 0.6 + 0.4 * pop + 0.35 * Math.sin(pop * Math.PI);
     this.#held.alpha = ready ? 1 : WAITING_ALPHA;
-    const texture = this.#textures[core.current()]!;
+    const texture = (this.#grains ? this.#symbols : this.#textures)[core.current()]!;
     this.#place(this.#held, texture, ux * launchRadius, uy * launchRadius, core.current_radius() * size);
+    this.#grains?.draw(ux * launchRadius, uy * launchRadius, size, this.#held.alpha);
 
     this.#aim.visible = playing && aiming;
     if (!this.#aim.visible) return pop < 1;
@@ -208,7 +239,7 @@ interface Atlas {
 }
 
 /** Tudo em uma textura só, para o campo inteiro sair em uma chamada de desenho. */
-function createAtlas(): Atlas {
+function createAtlas(grains: boolean): Atlas {
   const columns = 8;
   const cells = ELEMENTS.length * 2 + 1 + ATLAS_COUNTS + 1;
   const canvas = document.createElement("canvas");
@@ -258,7 +289,7 @@ function createAtlas(): Atlas {
   const { symbol, color } = ELEMENTS[KIND_URANIUM]!;
   const uranium = Array.from({ length: ATLAS_COUNTS + 1 }, (_, count) =>
     cell(() => {
-      disc(color, edge);
+      if (!grains) disc(color, edge);
       text(symbol, 0.28, -0.24);
       text(String(count), 0.5, 0.13);
     }),

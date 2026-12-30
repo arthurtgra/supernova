@@ -3,7 +3,7 @@
 Jogo de fusão de partículas para celular (nome provisório). Especificação completa: `PLANO-SUPERNOVA.md` — ler antes de implementar.
 
 **Estado:** Fases 0 a 3 prontas, mais as partículas e a explosão adiantadas da Fase 4; aguardam teste no celular. Próxima: Fase 4 (eras 4 a 6+, som), só depois do aval do usuário.
-Publicado em https://arthurtgra.github.io/supernova/ (`?debug=1` mostra o painel de desempenho).
+Publicado em https://arthurtgra.github.io/supernova/ (`?debug=1` mostra o painel de desempenho; `?graos=1` liga o protótipo das peças de grãos, ver `DECISIONS.md`).
 
 ## Forma de trabalho
 - Uma fase por vez. Ao terminar: testes, critérios de aceite, commit e **parar** para o teste no celular.
@@ -21,6 +21,7 @@ Publicado em https://arthurtgra.github.io/supernova/ (`?debug=1` mostra o painel
 
 ## Rust é o jogo, TypeScript é a casca
 - Física, fusões, eras, pontos, derrota, sorteios e mira ficam em `crates/core`, sem `unsafe` e sem conhecer o navegador.
+- `crates/grains` é só aparência (grãos das peças): lê a partida, nunca a altera.
 - O TypeScript nunca decide uma regra: envia entradas, lê o resultado e apresenta.
 - Números de regra em `crates/core/src/config.rs`; de aparência em `web/src/config.ts`. Nunca repetir nos dois.
 - Textos em português, em `web/src/strings.ts`.

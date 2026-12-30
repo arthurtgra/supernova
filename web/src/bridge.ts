@@ -16,7 +16,7 @@ export const KIND_SILICON = 4;
 export const KIND_IRON = 5;
 export const KIND_URANIUM = 7;
 
-export type Core = Omit<Bridge, "bodies_ptr" | "bodies_len" | "events_ptr" | "events_len">;
+export type Core = Omit<Bridge, "bodies_ptr" | "bodies_len" | "events_ptr" | "events_len" | "grains_ptr" | "grains_len">;
 
 export class Simulation {
   readonly core: Core;
@@ -56,6 +56,11 @@ export class Simulation {
   }
   get eventsEnd(): number {
     return this.eventsStart + this.#bridge.events_len();
+  }
+  /** Copia o quadro de grãos para `target`, do mesmo tamanho. */
+  copyGrains(target: Uint8Array): void {
+    const start = this.#bridge.grains_ptr();
+    target.set(new Uint8Array(this.#memory.buffer, start, this.#bridge.grains_len()));
   }
   get memoryBytes(): number {
     return this.#memory.buffer.byteLength;

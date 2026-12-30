@@ -72,3 +72,14 @@ Resultados em `docs/BALANCE.md`. Antes, o robô simples quase nunca perdia: medi
 - Estoque fixo de 420 faíscas em uma chamada de desenho. Tudo termina: o laço continua dormindo em repouso.
 - Com "menos movimento" ligado no aparelho: 30% das faíscas, sem rastro nem tremor, e clarão fraco.
 - Ficam para a Fase 4: som, vibração, paletas e as regras das eras 4 a 6+.
+
+## Protótipo: peças de grãos (`?graos=1`, 2026-12-29)
+
+O usuário achou as faíscas falsas e sugeriu peças feitas de partículas, como no Powder Game. Fica atrás do endereço até ele comparar no celular; se aprovado, substitui discos, gotas e faíscas, que saem do código.
+
+- **Regras e física iguais.** Os grãos ficam em `crates/grains`, leem corpos e eventos e não influenciam a partida.
+- Cada grão é preso à peça por uma mola: miolo firme, para a letra continuar legível, e borda solta, que arrasta.
+- **A matéria é real:** na fusão, os grãos das duas peças se misturam e o que não cabe na nova escapa. Na supernova, quem voa são os grãos das peças removidas, e eles batem nas que ficaram. Só os respingos de impacto são criados do nada.
+- Grão e grão não colidem entre si: custaria caro e quase não se nota.
+- Quadro calculado em Rust e enviado como uma textura única. Estoque fixo de 24.000 grãos. Tudo para em repouso.
+- Os ícones de letra seguem a física, então vão um pouco à frente da nuvem na queda.

@@ -22,7 +22,11 @@ export class Effects {
   #last = 0;
   #blast = -Infinity;
 
-  constructor(maxBodies: number) {
+  /** Com peças de grãos, a própria matéria voa: faíscas e anéis coloridos sobram. */
+  readonly #grains: boolean;
+
+  constructor(maxBodies: number, grains: boolean) {
+    this.#grains = grains;
     this.#previous = new Float32Array(maxBodies * BODY_FIELDS);
     this.#flash.anchor.set(0.5);
     this.#flash.blendMode = "add";
@@ -37,6 +41,7 @@ export class Effects {
 
   /** `floats[at...]` é o evento de fusão. */
   fusion(floats: Float32Array, at: number, now: number): void {
+    if (this.#grains) return;
     const kind = floats[at + 2]! + 1;
     const x = (floats[at + 4]! + floats[at + 6]!) / 2;
     const y = (floats[at + 5]! + floats[at + 7]!) / 2;
@@ -59,6 +64,7 @@ export class Effects {
   }
 
   decay(x: number, y: number, now: number): void {
+    if (this.#grains) return;
     this.#waves.add(DECAY_WAVE, x, y, now);
     this.#particles.burst(DECAY_WAVE.color, x, y, {
       count: this.#amount(26), speed: 1.5, life: 0.6, size: 0.05,
@@ -68,6 +74,8 @@ export class Effects {
   /** Quem sumiu é sugado para o núcleo; depois vem a explosão. */
   supernova(floats: Float32Array, start: number, end: number, now: number): void {
     const { implosion, sucked, debris, colors } = EFFECTS.supernova;
+    this.#blast = now + implosion * 1000;
+    if (this.#grains) return;
     const vanished = (at: number) => this.#indexOf(floats, start, end, this.#previous[at]!) < 0;
     let radii = 0;
     for (let at = 0; at < this.#previousLength; at += BODY_FIELDS) {
@@ -92,11 +100,11 @@ export class Effects {
         delay: implosion,
       });
     }
-    this.#blast = now + implosion * 1000;
     for (const wave of SUPERNOVA_WAVES) this.#waves.add(wave, 0, 0, this.#blast + wave.delay);
   }
 
   gameOver(): void {
+    if (this.#grains) return;
     for (let at = 0; at < this.#previousLength; at += BODY_FIELDS) {
       const color = TINTS[this.#previous[at + 1]!]!;
       this.#particles.burst(color, this.#previous[at + 2]!, this.#previous[at + 3]!, {
@@ -115,7 +123,7 @@ export class Effects {
   /** Devolve se ainda há efeito em andamento. */
   draw(now: number, floats: Float32Array, start: number, end: number): boolean {
     const seconds = this.#last === 0 ? 0 : Math.min(now - this.#last, 50) / 1000;
-    if (seconds > 0 && !this.#calm.matches) this.#trails(floats, start, end, seconds);
+    if (seconds > 0 && !this.#grains && !this.#calm.matches) this.#trails(floats, start, end, seconds);
     this.#previous.set(floats.subarray(start, end));
     this.#previousLength = end - start;
 

@@ -45,6 +45,14 @@ export const SUPERNOVA_WAVES = [
   { ms: 1100, reach: 1.05, color: 0xff8a4c, delay: 200 },
 ] as const;
 export const DECAY_WAVE = { ms: 350, reach: 0.45, color: 0xc6ff3d } as const;
+/** Peças feitas de grãos (`?graos=1`). O movimento é definido em `crates/grains/src/config.rs`. */
+export const GRAINS = {
+  /** Grãos por raio do limite; ajustado para cada grão ocupar pontos inteiros da tela. */
+  density: 76,
+  /** Precisa caber em `MAX_SIDE` do Rust. */
+  maxSide: 640,
+  symbolAlpha: 0.85,
+} as const;
 /** Estoque fixo de faíscas. */
 export const MAX_PARTICLES = 420;
 /** Tempos em segundos e distâncias em raios do limite, salvo indicação. */

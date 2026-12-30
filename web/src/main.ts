@@ -147,7 +147,7 @@ async function boot(): Promise<void> {
   canvas.setAttribute("aria-label", STRINGS.fieldLabel);
   try {
     const sim = await loadSimulation(newSeed());
-    start(sim, await Field.create(sim, canvas), canvas);
+    start(sim, await Field.create(sim, canvas, new URLSearchParams(location.search).has("graos")), canvas);
   } catch (error) {
     console.error(error);
     showLoadError();

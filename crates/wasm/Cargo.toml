@@ -9,4 +9,5 @@ crate-type = ["cdylib"]
 
 [dependencies]
 supernova-core = { path = "../core" }
+supernova-grains = { path = "../grains" }
 wasm-bindgen = "0.2.131"

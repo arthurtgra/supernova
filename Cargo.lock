@@ -59,10 +59,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "supernova-grains"
+version = "0.1.0"
+dependencies = [
+ "supernova-core",
+]
+
+[[package]]
 name = "supernova-wasm"
 version = "0.1.0"
 dependencies = [
  "supernova-core",
+ "supernova-grains",
  "wasm-bindgen",
 ]
 
