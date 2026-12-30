@@ -2,8 +2,8 @@
 
 Jogo de fusão de partículas para celular (nome provisório). Especificação completa: `PLANO-SUPERNOVA.md` — ler antes de implementar.
 
-**Estado:** Fases 0 a 3 prontas, com regras refeitas a pedido do usuário (sem botão Supernova; ver "Regras novas" em `DECISIONS.md`, que vale mais que o plano). Som, vibração, grãos e recorde adiantados das Fases 4 e 5. Falta da Fase 4: paletas, música, Estrela Binária, Buraco Negro e Cosmos; só depois do aval do usuário.
-Publicado em https://arthurtgra.github.io/supernova/ (`?debug=1` mostra o painel de desempenho; `?graos=0` volta aos discos lisos).
+**Estado:** Fases 0 a 3 prontas, com regras refeitas a pedido do usuário (12 elementos, sem eras nem peças especiais; ver "Cadeia até o fim" em `DECISIONS.md`, que vale mais que o plano). Som, vibração, grãos e recorde adiantados das Fases 4 e 5. Som é sintetizado; falta música. As eras do plano (Estrela Binária, Buraco Negro, Cosmos) saíram com as regras novas: perguntar antes de retomar. Próximo passo só depois do aval do usuário.
+Publicado em https://arthurtgra.github.io/supernova/ (`?debug=1` mostra o painel de desempenho).
 
 ## Forma de trabalho
 - Uma fase por vez. Ao terminar: testes, critérios de aceite, commit e **parar** para o teste no celular.

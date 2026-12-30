@@ -11,13 +11,9 @@ pub enum Event {
         points: u32,
         multiplier: u32,
     },
-    /// `era` é a que começa.
+    /// Duas do último elemento se encontraram neste ponto e sumiram.
     Supernova {
         points: u32,
-        era: u32,
-    },
-    /// Um urânio decaiu.
-    Decay {
         x: f32,
         y: f32,
     },
@@ -33,9 +29,8 @@ pub const MAX_EVENTS: usize = 256;
 impl Event {
     /// - Fusão: `1, id, tipo, raio, xa, ya, xb, yb, pontos, multiplicador`
     /// - Fim: `2`
-    /// - Supernova: `3, pontos, era`
-    /// - Decaimento: `4, x, y`
-    /// - Lançamento: `5`
+    /// - Supernova: `3, pontos, x, y`
+    /// - Lançamento: `4`
     pub fn encode(self) -> [f32; EVENT_FIELDS] {
         let mut out = [0.0; EVENT_FIELDS];
         match self {
@@ -61,11 +56,10 @@ impl Event {
                 ];
             }
             Event::GameOver => out[0] = 2.0,
-            Event::Launch => out[0] = 5.0,
-            Event::Supernova { points, era } => {
-                out[..3].copy_from_slice(&[3.0, points as f32, era as f32]);
+            Event::Launch => out[0] = 4.0,
+            Event::Supernova { points, x, y } => {
+                out[..4].copy_from_slice(&[3.0, points as f32, x, y]);
             }
-            Event::Decay { x, y } => out[..3].copy_from_slice(&[4.0, x, y]),
         }
         out
     }

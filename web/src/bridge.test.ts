@@ -18,7 +18,7 @@ describe("ponte com o WASM", () => {
     expect(body.length).toBe(BODY_FIELDS);
     expect(body[0]).toBe(1);
     expect(body[2]).toBeLessThan(sim.launchRadius);
-    expect(body[2]).toBeGreaterThan(sim.core.limit_radius());
+    expect(body[2]).toBeGreaterThan(sim.limitRadius);
     expect(body[3]).toBe(0);
   });
 

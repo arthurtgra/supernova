@@ -47,7 +47,7 @@ export function floatPoints(x: number, y: number, points: number, multiplier: nu
   node.style.left = `${x}px`;
   node.style.top = `${y}px`;
   node.style.color = color;
-  node.style.fontSize = `${Math.min(15 + Math.log2(points) * 1.6 + multiplier, 34)}px`;
+  node.style.fontSize = `${Math.min(8 + Math.log2(points) * 1.1 + multiplier, 24)}px`;
   const rise = calmMotion.matches ? 0 : -56;
   node.getAnimations().forEach((animation) => animation.cancel());
   node.animate(

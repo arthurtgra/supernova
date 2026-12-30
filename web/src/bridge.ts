@@ -2,25 +2,24 @@
 import init, { Bridge, type InitInput } from "./wasm/supernova_wasm.js";
 import wasmUrl from "./wasm/supernova_wasm_bg.wasm?url";
 
-/** `id, tipo, x, y, raio, contador, crescimento` */
-export const BODY_FIELDS = 7;
+/** `id, tipo, x, y, raio, crescimento` */
+export const BODY_FIELDS = 6;
 /** Formato de cada evento em `crates/core/src/events.rs`. */
 export const EVENT_FIELDS = 10;
 export const EVENT_FUSION = 1;
 export const EVENT_GAME_OVER = 2;
 export const EVENT_SUPERNOVA = 3;
-export const EVENT_DECAY = 4;
-export const EVENT_LAUNCH = 5;
+export const EVENT_LAUNCH = 4;
 
 /** Valores de `Kind` no Rust que a apresentação trata de forma especial. */
 export const KIND_IRON = 5;
-export const KIND_XENON = 7;
-export const KIND_URANIUM = 9;
+export const KIND_OGANESSON = 11;
 
 export type Core = Omit<Bridge, "bodies_ptr" | "bodies_len" | "events_ptr" | "events_len" | "grains_ptr" | "grains_len">;
 
 export class Simulation {
   readonly core: Core;
+  readonly limitRadius = Bridge.limit_radius();
   readonly launchRadius = Bridge.launch_radius();
   readonly maxBodies = Bridge.max_bodies();
   readonly #bridge: Bridge;

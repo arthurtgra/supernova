@@ -1,12 +1,11 @@
 import {
-  EVENT_DECAY,
   EVENT_FIELDS,
   EVENT_FUSION,
   EVENT_GAME_OVER,
   EVENT_LAUNCH,
   EVENT_SUPERNOVA,
   KIND_IRON,
-  KIND_XENON,
+  KIND_OGANESSON,
   loadSimulation,
   type Simulation,
 } from "./bridge.ts";
@@ -17,7 +16,7 @@ import { Field } from "./render/field.ts";
 import { readNumber, writeNumber } from "./save.ts";
 import { STRINGS } from "./strings.ts";
 import { DebugPanel } from "./ui/debug.ts";
-import { hideCard, showCard, showEra } from "./ui/cards.ts";
+import { hideCard, showCard } from "./ui/cards.ts";
 import { hideMessage, onMute, showGameOver, showLoadError, showRecord, updateHud } from "./ui/hud.ts";
 import {
   bestElement,
@@ -64,18 +63,17 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     const active = sim.core.advance(elapsed);
     const between = debug ? performance.now() : 0;
     readEvents(now);
-    updateHud(sim.core);
+    const counting = updateHud(sim.core);
     const danger = sim.core.danger();
     if (danger > 0 && !sim.core.is_over()) sound.danger(danger, now);
     const animating = field.draw(now, angle, aiming);
-    const awake = active || animating;
+    const awake = active || animating || counting;
     debug?.frame(now, between - before, performance.now() - between, !awake);
 
     lastFrame = awake ? now : 0;
     if (awake) wake();
     else {
       pacer.pause();
-      field.effects.pause();
     }
   }
 
@@ -84,28 +82,20 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     for (let at = eventsStart; at < eventsEnd; at += EVENT_FIELDS) {
       switch (floats[at]) {
         case EVENT_FUSION:
-          field.addFusion(floats, at);
-          field.effects.fusion(floats, at, now);
           celebrateFusion(floats, at, now);
           break;
         case EVENT_SUPERNOVA:
-          field.supernova(now);
+          field.effects.supernova(floats[at + 2]!, floats[at + 3]!, now);
           reachSupernova();
           sound.supernova(EFFECTS.supernova.implosion);
           vibrate(sound, [40, 220, 180]);
           showPraise(`${STRINGS.supernova} +${STRINGS.points(floats[at + 1]!)}`, GOLD, 99, now);
-          showEra(floats[at + 2]!);
-          break;
-        case EVENT_DECAY:
-          field.effects.decay(floats[at + 1]!, floats[at + 2]!, now);
-          sound.decay();
           break;
         case EVENT_LAUNCH:
           sound.launch();
           showCard("start");
           break;
         case EVENT_GAME_OVER:
-          field.effects.gameOver();
           hideCard();
           sound.gameOver();
           vibrate(sound, 250);
@@ -124,6 +114,7 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     if (kind >= KIND_IRON || multiplier > 2) vibrate(sound, 6 + kind * 5);
     const x = (floats[at + 4]! + floats[at + 6]!) / 2;
     const y = (floats[at + 5]! + floats[at + 7]!) / 2;
+    field.effects.fusion(kind, x, y, now);
     floatPoints(...field.toScreen(x, y), floats[at + 8]!, multiplier, color);
 
     const combo = sim.core.combo();
@@ -132,7 +123,7 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     if (reach(kind) && kind >= KIND_IRON) {
       showPraise(STRINGS.newElement(STRINGS.elements[kind]!), color, 10 + kind, now);
     }
-    if (kind === KIND_XENON) showCard("xenon");
+    if (kind === KIND_OGANESSON) showCard("last");
     if (!beaten && record > 0 && sim.core.score() > record) {
       beaten = true;
       sound.record();
@@ -153,7 +144,7 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     aiming = false;
     beaten = false;
     resetRewards();
-    field.reset();
+    field.effects.clear();
     hideCard();
     hideMessage();
     wake();
@@ -200,7 +191,6 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     request = 0;
     lastFrame = 0;
     pacer.pause();
-    field.effects.pause();
     if (document.hidden) {
       sound.hide();
       // A pessoa pode não voltar: garante o recorde, sem encerrar a partida.
@@ -219,7 +209,7 @@ async function boot(): Promise<void> {
   canvas.setAttribute("aria-label", STRINGS.fieldLabel);
   try {
     const sim = await loadSimulation(newSeed());
-    start(sim, await Field.create(sim, canvas, new URLSearchParams(location.search).get("graos") !== "0"), canvas);
+    start(sim, await Field.create(sim, canvas), canvas);
   } catch (error) {
     console.error(error);
     showLoadError();

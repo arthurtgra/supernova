@@ -16,8 +16,8 @@ pub struct Body {
     /// Passos que faltam para terminar de crescer.
     pub growth: u32,
     pub grace: u32,
-    /// Lançamentos que faltam para decair; só o urânio usa.
-    pub fuse: u32,
+    /// Nunca se funde; só o campo de teste usa.
+    pub inert: bool,
     /// Passos seguidos além do limite.
     pub outside: u32,
     /// Encostou em alguém neste passo.
@@ -43,7 +43,7 @@ impl Body {
             target_radius: radius,
             growth: 0,
             grace: 0,
-            fuse: 0,
+            inert: false,
             outside: 0,
             touching: false,
             rest_x: x,
@@ -55,8 +55,8 @@ impl Body {
         hypot(self.x - other.x, self.y - other.y) <= self.radius + other.radius + tolerance
     }
 
-    pub fn is_outside(&self, limit: f32) -> bool {
-        hypot(self.x, self.y) + self.radius > limit + TOUCH_TOLERANCE
+    pub fn is_outside(&self) -> bool {
+        hypot(self.x, self.y) + self.radius > LIMIT_RADIUS + TOUCH_TOLERANCE
     }
 
     /// Proporcional ao raio, não à área: pesos próximos deixam a pilha estável.

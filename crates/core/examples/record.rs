@@ -4,18 +4,19 @@
 //! Formato: `semente passos hash` e, em cada linha seguinte, `passo ângulo*1024`.
 use std::fmt::Write;
 use supernova_core::Game;
+use supernova_core::config::Kind;
 
 fn main() {
-    // Curta, mas passando por ouro e urânio.
+    // Longa o bastante para usar todas as chances do lançador.
     let (game, text) = (2026..)
         .map(record)
-        .find(|(game, _)| game.era() >= 3)
+        .find(|(game, _)| game.best() >= Kind::Gold)
         .unwrap();
     std::fs::write("fixtures/replay.txt", &text).unwrap();
     println!(
-        "{} entradas, era {}, {} pontos: {}",
+        "{} entradas, até {:?}, {} pontos: {}",
         text.lines().count() - 1,
-        game.era(),
+        game.best(),
         game.score(),
         text.lines().next().unwrap()
     );
@@ -25,7 +26,7 @@ fn record(seed: u32) -> (Game, String) {
     let mut game = Game::new(seed);
     let mut lines = String::new();
     let mut random = seed;
-    while !game.is_over() && game.era() <= 8 {
+    while !game.is_over() {
         random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         // Erra a mira em um de cada oito lançamentos.
         let angle = if !(random >> 4).is_multiple_of(8) {

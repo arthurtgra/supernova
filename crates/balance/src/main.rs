@@ -33,7 +33,9 @@ const ROBOTS: [Robot; 4] = [
     },
 ];
 /// Símbolos da cadeia, na ordem de `Kind`.
-const CHAIN: [&str; 8] = ["H", "He", "C", "O", "Si", "Fe", "Kr", "Xe"];
+const CHAIN: [&str; 12] = [
+    "H", "He", "C", "O", "Si", "Fe", "Kr", "Ag", "Xe", "Au", "U", "Og",
+];
 
 fn main() {
     let games = std::env::args()
@@ -41,7 +43,7 @@ fn main() {
         .map_or(GAMES, |n| n.parse().expect("número de partidas"));
     let start = Instant::now();
     let mut table = String::from(
-        "| Robô | Supernovas p10 / mediana / p90 | Máx. | Lançamentos (mediana) | Minutos (mediana) | Pontos (mediana) | Maior peça (mediana) | Sem fim |\n|---|---|---|---|---|---|---|---|\n",
+        "| Robô | Maior elemento p10 / mediana / p90 | Recorde | Lançamentos (mediana) | Minutos (mediana) | Pontos (mediana) | Sem fim |\n|---|---|---|---|---|---|---|\n",
     );
     for robot in ROBOTS {
         let outcomes = simulate(robot, games);
@@ -50,19 +52,19 @@ fn main() {
             values.sort_by(f32::total_cmp);
             move |at: f32| values[((values.len() - 1) as f32 * at) as usize]
         };
-        let novas = of(|o| o.supernovas as f32);
+        let best = of(|o| o.best as f32);
+        let best = |at: f32| CHAIN[best(at) as usize];
         writeln!(
             table,
-            "| {} | {} / {} / {} | {} | {} | {:.1} | {} | {} | {} |",
+            "| {} | {} / {} / {} | {} | {} | {:.1} | {} | {} |",
             robot.name,
-            novas(0.1),
-            novas(0.5),
-            novas(0.9),
-            novas(1.0),
+            best(0.1),
+            best(0.5),
+            best(0.9),
+            best(1.0),
             of(|o| o.launches as f32)(0.5),
             of(|o| o.minutes)(0.5),
             of(|o| o.score as f32)(0.5),
-            CHAIN[of(|o| o.best as f32)(0.5) as usize],
             outcomes.iter().filter(|o| !o.finished).count(),
         )
         .unwrap();

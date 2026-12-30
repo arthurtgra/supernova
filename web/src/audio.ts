@@ -90,18 +90,14 @@ export class Sound {
     const length = 0.3 + kind * 0.08;
     this.#bell(degree, at, length, 0.26);
     if (multiplier > 1) this.#bell(degree + 2, at + 0.06, length, 0.16);
-    if (kind >= 4) this.#tone("sine", 130, 42, at, 0.16 + kind * 0.05, 0.1 * (kind - 2));
+    if (kind >= 4) {
+      const weight = Math.min(kind - 2, 6);
+      this.#tone("sine", 130, 42, at, 0.26 + weight * 0.05, 0.1 * weight);
+    }
     if (kind >= 5) {
-      for (let i = 1; i <= kind - 3; i++) this.#bell(degree + i * 2, at + i * 0.075, 0.7, 0.17);
+      for (let i = 1; i <= Math.min(kind - 3, 5); i++) this.#bell(degree + i * 2, at + i * 0.075, 0.7, 0.17);
       this.#hiss(at, 0.5, 0.1, "highpass", 5000, 2500);
     }
-  }
-
-  decay(): void {
-    const at = this.#start();
-    if (at === null) return;
-    this.#tone("sawtooth", 700, 90, at, 0.3, 0.1);
-    this.#hiss(at, 0.35, 0.22, "bandpass", 2400, 300);
   }
 
   /** Sucção, silêncio curto e explosão. */

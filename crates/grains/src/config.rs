@@ -37,5 +37,10 @@ pub const SPLASH_LIFE: [f32; 2] = [0.25, 0.6];
 pub const SUCTION: f32 = 6.0;
 pub const BLAST_SPEED: [f32; 2] = [0.3, 5.4];
 pub const BLAST_LIFE: [f32; 2] = [0.7, 2.3];
-pub const DECAY_SPEED: [f32; 2] = [0.4, 1.8];
 pub const CRUMBLE_SPEED: [f32; 2] = [0.1, 0.9];
+
+/// Quanto a diagonal do símbolo pode ocupar do diâmetro da peça.
+pub const SYMBOL_FIT: f32 = 1.02;
+/// Altura máxima do símbolo, em raios da peça.
+pub const SYMBOL_HEIGHT: f32 = 1.5;
+pub const SYMBOL_DARKNESS: f32 = 0.9;

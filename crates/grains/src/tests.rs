@@ -75,6 +75,7 @@ fn supernova_burns_the_removed_pieces_away() {
     let mut scene = Scene::new(3);
     scene.game.stress(8);
     scene.settle();
+    let pieces = scene.game.bodies().len();
     let before = scene.grains.len();
     scene.game.detonate();
     scene.frame();
@@ -84,6 +85,7 @@ fn supernova_burns_the_removed_pieces_away() {
     );
     scene.settle();
     scene.assert_whole();
+    assert_eq!(scene.game.bodies().len(), pieces - 2, "só o par some");
 }
 
 #[test]
@@ -143,4 +145,21 @@ fn invalid_time_is_harmless() {
         scene.grains.update(&scene.bodies, &[], bad);
     }
     assert!(scene.grains.grains.iter().all(|g| g.x.is_finite()));
+}
+
+#[test]
+fn every_symbol_is_drawn_and_fits_its_piece() {
+    for (symbol, kind) in SYMBOLS.iter().zip(Kind::ALL) {
+        let mut dots = 0;
+        glyphs::each_dot(symbol, |x, y| {
+            assert!((0..glyphs::width(symbol)).contains(&x) && (0..glyphs::HEIGHT).contains(&y));
+            dots += 1;
+        });
+        assert!(dots > 10, "{symbol} sem desenho");
+        // Na menor densidade usada nos celulares.
+        assert!(
+            glyphs::width(symbol) as f32 <= 2.0 * kind.radius() * 72.0,
+            "{symbol}"
+        );
+    }
 }

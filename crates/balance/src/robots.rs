@@ -1,7 +1,6 @@
 //! Os robôs só usam o que o jogador vê: partículas e linha de mira.
 use std::f32::consts::TAU;
 use supernova_core::Game;
-use supernova_core::config::Kind;
 
 const STEP_MS: f32 = 1000.0 / 120.0;
 const DIRECTIONS: u32 = 96;
@@ -25,7 +24,6 @@ pub struct Robot {
 
 #[derive(Clone, Copy)]
 pub struct Outcome {
-    pub supernovas: u32,
     pub launches: u32,
     pub score: u32,
     pub minutes: f32,
@@ -50,11 +48,9 @@ pub fn play(robot: Robot, seed: u32, max_launches: u32) -> Outcome {
         for _ in 0..robot.every {
             game.advance(STEP_MS);
         }
-        let chain = game.bodies().iter().filter(|b| b.kind <= Kind::Xenon);
-        best = best.max(chain.map(|b| b.kind as u32).max().unwrap_or(0));
+        best = game.best() as u32;
     }
     Outcome {
-        supernovas: game.era() - 1,
         launches,
         score: game.score(),
         minutes: game.steps() as f32 / 7200.0,

@@ -4,13 +4,18 @@
 #![forbid(unsafe_code)]
 
 mod config;
+mod glyphs;
 
 use config::*;
 use supernova_core::BODY_FIELDS;
 use supernova_core::config::{Kind, MAX_BODIES};
 use supernova_core::events::Event;
 
-const KINDS: usize = 10;
+const KINDS: usize = Kind::ALL.len();
+/// Símbolo de cada elemento, na ordem de `Kind`.
+const SYMBOLS: [&str; KINDS] = [
+    "H", "He", "C", "O", "Si", "Fe", "Kr", "Ag", "Xe", "Au", "U", "Og",
+];
 const LOOSE: u16 = u16::MAX;
 
 /// Peça acompanhada entre quadros.
@@ -27,6 +32,8 @@ struct Slot {
     vy: f32,
     /// Raio atual sobre o final: a peça nova ainda cresce.
     scale: f32,
+    /// Quanto já cresceu, de 0 a 1.
+    growth: f32,
     /// Quantos grãos o raio final comporta.
     count: usize,
     seen: bool,
@@ -85,6 +92,8 @@ pub struct Grains {
     pixels: Vec<u8>,
     /// Tempo até a explosão; 0 sem nenhuma a caminho.
     fuse: f32,
+    /// Onde ela acontece.
+    blast: [f32; 2],
     /// A partida acabou e a estrela se desfez.
     crumbled: bool,
 }
@@ -111,6 +120,7 @@ impl Grains {
             center: [0.0; 2],
             pixels: Vec::new(),
             fuse: 0.0,
+            blast: [0.0; 2],
             crumbled: false,
         }
     }
@@ -124,7 +134,7 @@ impl Grains {
         self.pixels.clear();
         self.pixels.resize(self.columns * self.rows * 4, 0);
 
-        let reach = (Kind::Xenon.radius() * self.density).ceil() as i16;
+        let reach = (Kind::Oganesson.radius() * self.density).ceil() as i16;
         self.places.clear();
         for y in -reach..=reach {
             for x in -reach..=reach {
@@ -196,10 +206,8 @@ impl Grains {
             slot.previous_y = slot.y;
             slot.x = body[2] * density;
             slot.y = body[3] * density;
-            let kind = body[1] as u8;
-            let evolved = slot.kind != kind;
-            let target = target_radius(body);
-            slot.scale = body[4] / target;
+            slot.scale = body[4] / target_radius(body);
+            slot.growth = body[5];
             if seconds > 0.0 {
                 let vx = (slot.x - slot.previous_x) / seconds;
                 let vy = (slot.y - slot.previous_y) / seconds;
@@ -210,10 +218,6 @@ impl Grains {
                 if slowing && lost > IMPACT_MIN {
                     self.impact(index, lost_x, lost_y, lost);
                 }
-            }
-            if evolved {
-                self.gather(&[index]);
-                self.settle_into(index, kind, target);
             }
         }
     }
@@ -247,14 +251,10 @@ impl Grains {
                     let strength = 0.8 + 0.25 * f32::from(slot.kind);
                     self.shock(slot.x, slot.y, reach, strength, Some(a));
                 }
-                Event::Supernova { .. } => {
+                Event::Supernova { x, y, .. } => {
                     self.release(0.0, [0.0; 2], BLAST_LIFE, true);
                     self.fuse = self.implosion;
-                }
-                Event::Decay { x, y } => {
-                    self.release(0.8, DECAY_SPEED, FUSION_LIFE, false);
-                    let (x, y) = (x * self.density, y * self.density);
-                    self.shock(x, y, 0.5 * self.density, 1.6, None);
+                    self.blast = [x * self.density, y * self.density];
                 }
                 Event::Launch => {}
                 Event::GameOver => {
@@ -306,6 +306,7 @@ impl Grains {
             previous_x: x,
             previous_y: y,
             scale: body[4] / target_radius(body),
+            growth: body[5],
             seen: true,
             ..Slot::default()
         }
@@ -505,7 +506,8 @@ impl Grains {
             grain.vx = angle.cos() * speed;
             grain.vy = angle.sin() * speed;
         }
-        self.shock(0.0, 0.0, 1.4 * self.density, 2.4, None);
+        let [x, y] = self.blast;
+        self.shock(x, y, 1.6 * self.density, 2.4, None);
     }
 
     /// `ahead` vai de 0 a 1 entre a posição anterior e a atual das peças.
@@ -539,12 +541,12 @@ impl Grains {
             }
             if grain.owner == LOOSE {
                 moving = true;
-                let distance = length(grain.x, grain.y).max(1.0);
                 if grain.sucked {
                     // Chega ao núcleo pouco antes da explosão.
-                    grain.x -= grain.x * suction;
-                    grain.y -= grain.y * suction;
-                    grain.glow = grain.glow.max(1.0 - distance / self.density);
+                    let (dx, dy) = (grain.x - self.blast[0], grain.y - self.blast[1]);
+                    grain.x -= dx * suction;
+                    grain.y -= dy * suction;
+                    grain.glow = grain.glow.max(1.0 - 2.0 * length(dx, dy) / self.density);
                     i += 1;
                     continue;
                 }
@@ -553,6 +555,7 @@ impl Grains {
                     self.grains.swap_remove(i);
                     continue;
                 }
+                let distance = length(grain.x, grain.y).max(1.0);
                 let keep = 1.0 - LOOSE_DRAG * dt;
                 grain.vx = grain.vx * keep - grain.x / distance * pull;
                 grain.vy = grain.vy * keep - grain.y / distance * pull;
@@ -666,6 +669,13 @@ impl Grains {
                 );
             }
         }
+        for i in 0..MAX_BODIES {
+            let slot = self.slots[i];
+            if slot.id != 0 {
+                let radius = (slot.count as f32 / std::f32::consts::PI).sqrt() * slot.scale;
+                self.write(slot.kind, slot.x, slot.y, radius, slot.growth.powi(2));
+            }
+        }
         let Some((kind, [x, y, size, alpha])) = held else {
             return;
         };
@@ -697,6 +707,35 @@ impl Grains {
                 alpha,
             );
         }
+        self.write(kind as u8, x, y, radius, alpha);
+    }
+
+    /// Símbolo no centro da peça, no maior tamanho inteiro que cabe nela.
+    fn write(&mut self, kind: u8, x: f32, y: f32, radius: f32, alpha: f32) {
+        let symbol = SYMBOLS[usize::from(kind)];
+        let (width, height) = (glyphs::width(symbol), glyphs::HEIGHT);
+        let diagonal = length(width as f32, height as f32);
+        let fitting =
+            (2.0 * radius * SYMBOL_FIT / diagonal).min(radius * SYMBOL_HEIGHT / height as f32);
+        let size = (fitting as i32).max(1);
+        let left = (x + 0.5).floor() - (width * size / 2) as f32;
+        let top = (y + 0.5).floor() - (height * size / 2) as f32;
+        let (columns, rows, center) = (self.columns, self.rows, self.center);
+        let pixels = &mut self.pixels;
+        glyphs::each_dot(symbol, |dot_x, dot_y| {
+            for i in 0..size * size {
+                let x = (left + (dot_x * size + i % size) as f32 + center[0]).floor();
+                let y = (top + (dot_y * size + i / size) as f32 + center[1]).floor();
+                if x < 0.0 || y < 0.0 || x >= columns as f32 || y >= rows as f32 {
+                    continue;
+                }
+                // Escurece os grãos de baixo em vez de cobri-los.
+                let at = (y as usize * columns + x as usize) * 4;
+                for pixel in &mut pixels[at..at + 3] {
+                    *pixel = (f32::from(*pixel) * (1.0 - alpha * SYMBOL_DARKNESS)) as u8;
+                }
+            }
+        });
     }
 
     /// De 0 a 1.
@@ -719,7 +758,7 @@ fn between(range: [f32; 2], at: f32) -> f32 {
 
 /// Raio final da peça: o tamanho atual, a não ser que ainda esteja crescendo.
 fn target_radius(body: &[f32]) -> f32 {
-    if body[6] < 1.0 {
+    if body[5] < 1.0 {
         kind_radius(body[1] as u8)
     } else {
         body[4]
@@ -727,19 +766,7 @@ fn target_radius(body: &[f32]) -> f32 {
 }
 
 fn kind_radius(kind: u8) -> f32 {
-    const ALL: [Kind; KINDS] = [
-        Kind::Hydrogen,
-        Kind::Helium,
-        Kind::Carbon,
-        Kind::Oxygen,
-        Kind::Silicon,
-        Kind::Iron,
-        Kind::Krypton,
-        Kind::Xenon,
-        Kind::Gold,
-        Kind::Uranium,
-    ];
-    ALL[usize::from(kind).min(KINDS - 1)].radius()
+    Kind::ALL[usize::from(kind).min(KINDS - 1)].radius()
 }
 
 fn mix(color: [f32; 3], shade: f32, glow: f32) -> [f32; 3] {

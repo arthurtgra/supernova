@@ -15,32 +15,20 @@ pub const LAUNCH_RADIUS: f32 = 1.08;
 /// Velocidade inicial: a resposta ao toque tem que ser imediata.
 pub const LAUNCH_SPEED: f32 = 1.4;
 pub const LAUNCH_COOLDOWN: u32 = steps(350);
-/// Chances de H, He, C, O e Si, em porcentagem, por era. A última vale para as seguintes.
-/// Variedade é o que derrota quem lança sem pensar: iguais raramente se encontram sozinhas.
-pub const LAUNCH_WEIGHTS: [[u32; 5]; 4] = [
-    [30, 28, 22, 14, 6],
-    [28, 26, 22, 15, 9],
-    [25, 25, 22, 17, 11],
-    [22, 24, 22, 19, 13],
+/// Chances de H, He, C, O e Si, em porcentagem. Variedade é o que derrota quem lança sem pensar:
+/// iguais raramente se encontram sozinhas. Usa a última linha cujo elemento já foi criado.
+pub const LAUNCH_WEIGHTS: [(Kind, [u32; 5]); 3] = [
+    (Kind::Hydrogen, [30, 28, 22, 14, 6]),
+    (Kind::Krypton, [27, 26, 22, 16, 9]),
+    (Kind::Xenon, [24, 25, 22, 18, 11]),
 ];
 
 /// Cada fusão a menos deste tempo da anterior, sem lançamento no meio, aumenta o multiplicador.
 pub const COMBO_WINDOW: u32 = steps(800);
 pub const COMBO_MAX: u32 = 5;
-pub const GOLD_MULTIPLIER: u32 = 2;
 
-/// Pontos da supernova, vezes a era que ela encerra.
-pub const SUPERNOVA_POINTS: u32 = 1000;
-
-/// A cada era o limite encolhe isto, até `MIN_LIMIT`.
-pub const LIMIT_SHRINK: f32 = 0.04;
-pub const MIN_LIMIT: f32 = 0.76;
-
-/// Lançamentos até o urânio decair.
-pub const URANIUM_FUSE: u32 = 8;
-/// Lançamentos entre um urânio e o próximo.
-pub const URANIUM_INTERVAL: u32 = 12;
-pub const URANIUM_TARGETS: usize = 2;
+/// Duas do último elemento somem e valem isto.
+pub const SUPERNOVA_POINTS: u32 = 10_000;
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -52,66 +40,73 @@ pub enum Kind {
     Silicon,
     Iron,
     Krypton,
+    Silver,
     Xenon,
     Gold,
     Uranium,
+    Oganesson,
 }
 
 impl Kind {
+    /// A cadeia de fusão, da menor para a maior.
+    pub const ALL: [Kind; 12] = [
+        Kind::Hydrogen,
+        Kind::Helium,
+        Kind::Carbon,
+        Kind::Oxygen,
+        Kind::Silicon,
+        Kind::Iron,
+        Kind::Krypton,
+        Kind::Silver,
+        Kind::Xenon,
+        Kind::Gold,
+        Kind::Uranium,
+        Kind::Oganesson,
+    ];
+
     pub const fn radius(self) -> f32 {
         match self {
-            Kind::Hydrogen => 0.068,
-            Kind::Helium => 0.090,
-            Kind::Carbon => 0.115,
-            Kind::Oxygen => 0.143,
-            Kind::Silicon => 0.175,
-            Kind::Iron => 0.210,
-            Kind::Krypton => 0.248,
-            Kind::Xenon => 0.290,
-            Kind::Gold => 0.130,
-            Kind::Uranium => 0.120,
+            Kind::Hydrogen => 0.066,
+            Kind::Helium => 0.080,
+            Kind::Carbon => 0.096,
+            Kind::Oxygen => 0.113,
+            Kind::Silicon => 0.132,
+            Kind::Iron => 0.153,
+            Kind::Krypton => 0.177,
+            Kind::Silver => 0.204,
+            Kind::Xenon => 0.235,
+            Kind::Gold => 0.270,
+            Kind::Uranium => 0.310,
+            Kind::Oganesson => 0.355,
         }
     }
 
     /// Pontos ao ser criado.
     pub const fn points(self) -> u32 {
         match self {
+            Kind::Hydrogen => 0,
             Kind::Helium => 2,
             Kind::Carbon => 5,
             Kind::Oxygen => 12,
             Kind::Silicon => 30,
             Kind::Iron => 80,
-            Kind::Krypton => 200,
-            Kind::Xenon => 500,
-            Kind::Hydrogen | Kind::Gold | Kind::Uranium => 0,
+            Kind::Krypton => 160,
+            Kind::Silver => 320,
+            Kind::Xenon => 640,
+            Kind::Gold => 1250,
+            Kind::Uranium => 2500,
+            Kind::Oganesson => 5000,
         }
     }
 
-    /// Não tem próximo elemento: duas destas encostadas viram supernova.
-    pub const fn is_critical(self) -> bool {
-        matches!(self, Kind::Xenon)
-    }
-
-    pub const fn fused(self) -> Option<Kind> {
-        match self {
-            Kind::Hydrogen => Some(Kind::Helium),
-            Kind::Helium => Some(Kind::Carbon),
-            Kind::Carbon => Some(Kind::Oxygen),
-            Kind::Oxygen => Some(Kind::Silicon),
-            Kind::Silicon => Some(Kind::Iron),
-            Kind::Iron => Some(Kind::Krypton),
-            Kind::Krypton => Some(Kind::Xenon),
-            Kind::Xenon | Kind::Gold | Kind::Uranium => None,
-        }
+    /// O próximo da cadeia. O último não tem: duas dele viram supernova.
+    pub fn fused(self) -> Option<Kind> {
+        Kind::ALL.get(self as usize + 1).copied()
     }
 }
 
 /// Folga em que duas partículas já contam como encostadas.
 pub const TOUCH_TOLERANCE: f32 = 0.004;
-/// Folga para uma fusão contar como encostada no ouro.
-pub const GOLD_TOLERANCE: f32 = 0.012;
-/// Folga para o urânio alcançar um vizinho.
-pub const URANIUM_TOLERANCE: f32 = 0.012;
 /// Tempo em que a partícula criada cresce até o raio final, sem poder se fundir.
 pub const GROWTH: u32 = steps(250);
 

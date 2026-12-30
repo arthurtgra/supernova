@@ -1,5 +1,5 @@
 //! Ponte fina: expõe `supernova-core` ao navegador com dados em blocos de `f32`.
-use supernova_core::config::{LAUNCH_RADIUS, MAX_BODIES};
+use supernova_core::config::{LAUNCH_RADIUS, LIMIT_RADIUS, MAX_BODIES};
 use supernova_core::events::{EVENT_FIELDS, MAX_EVENTS};
 use supernova_core::{BODY_FIELDS, Game};
 use supernova_grains::Grains;
@@ -44,8 +44,9 @@ impl Bridge {
     pub fn score(&self) -> u32 {
         self.game.score()
     }
-    pub fn era(&self) -> u32 {
-        self.game.era()
+    /// Maior elemento já criado na partida.
+    pub fn best(&self) -> u8 {
+        self.game.best() as u8
     }
     pub fn combo(&self) -> u32 {
         self.game.combo()
@@ -147,9 +148,8 @@ impl Bridge {
         self.sync();
     }
 
-    /// Raio do limite na era atual.
-    pub fn limit_radius(&self) -> f32 {
-        self.game.limit()
+    pub fn limit_radius() -> f32 {
+        LIMIT_RADIUS
     }
     pub fn launch_radius() -> f32 {
         LAUNCH_RADIUS

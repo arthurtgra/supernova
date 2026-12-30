@@ -104,3 +104,19 @@ Em `docs/BALANCE.md`, 1.000 partidas por robô. Quem espalha sem parar dura 0,6 
 - Vibração onde o aparelho permite; segue o botão de som.
 - Pontos que sobem, elogio de combo, cadeia de elementos no rodapé, recorde guardado no aparelho e quanto faltou para ele.
 - **Grãos viram o visual padrão.** O usuário pediu o protótipo por achar as faíscas falsas, mas ainda não disse qual prefere: `?graos=0` mantém os discos até lá.
+
+## Cadeia até o fim (2026-12-29)
+
+O usuário não gostou de a supernova apagar tudo e dar lugar ao ouro: quer que a partida continue até acabarem os elementos. Substitui as regras anteriores sobre eras, supernova, ouro e urânio.
+
+- **12 elementos**, na ordem do número atômico: H, He, C, O, Si, Fe, Kr, Ag, Xe, Au, U, Og. O último é também o último da tabela periódica.
+- **Nada mais apaga o campo.** Só dois oganessônios somem, em supernova, por 10.000 pontos; o resto fica e a partida segue.
+- **Ouro e urânio viraram elementos comuns.** Saíram as peças especiais, as eras e o encolhimento da estrela.
+- O lançador fica mais pesado depois do criptônio e do xenônio.
+- Nas 1.000 partidas por robô (`docs/BALANCE.md`), quem espalha para na prata em 1 minuto; quem planeja chega ao ouro em 6. Menos de 10% passam do urânio, e o recorde é o oganessônio: é o desafio de longo prazo, para uma pessoa que joga melhor que o robô.
+
+### Aparência
+- Grãos são o único visual; discos, gotas, faíscas e ondas saíram do código.
+- Símbolos desenhados pelo Rust em pontos, na mesma grade dos grãos (`crates/grains/src/glyphs.rs`), em tamanho sempre inteiro.
+- Interface toda em Press Start 2P (licença OFL, em `web/src/ui/fonts`), servida pelo próprio site. A segunda fonte testada, Pixelify Sans, tinha um 7 parecido com 1.
+- Pontos sobem contando até o valor novo.

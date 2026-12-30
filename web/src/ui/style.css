@@ -1,3 +1,17 @@
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("./fonts/press-start-2p-latin-400-normal.woff2") format("woff2");
+  font-display: block;
+}
+:root {
+  --block: "Press Start 2P", monospace;
+  /* Disco com degraus, como os de grãos. */
+  --disc: polygon(
+    34% 0, 66% 0, 66% 6%, 82% 6%, 82% 18%, 94% 18%, 94% 34%, 100% 34%, 100% 66%, 94% 66%, 94% 82%,
+    82% 82%, 82% 94%, 66% 94%, 66% 100%, 34% 100%, 34% 94%, 18% 94%, 18% 82%, 6% 82%, 6% 66%, 0 66%,
+    0 34%, 6% 34%, 6% 18%, 18% 18%, 18% 6%, 34% 6%
+  );
+}
 * {
   box-sizing: border-box;
   margin: 0;
@@ -12,7 +26,7 @@ body {
   overscroll-behavior: none;
   background: #07070d;
   color: #eef;
-  font: 16px/1.4 system-ui, sans-serif;
+  font: 10px/1.8 var(--block);
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -26,53 +40,46 @@ body {
 }
 #status {
   position: fixed;
-  top: calc(12px + env(safe-area-inset-top));
-  left: calc(16px + env(safe-area-inset-left));
+  top: calc(16px + env(safe-area-inset-top));
+  left: calc(14px + env(safe-area-inset-left));
   display: grid;
+  gap: 8px;
   pointer-events: none;
   color: #99a;
-  font-size: 14px;
 }
 #score {
-  color: #eef;
-  font-size: 24px;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
+  color: #fff;
+  font: 28px/1 var(--block);
+  transform-origin: left center;
+}
+#score.long {
+  font-size: 20px;
 }
 #combo {
   display: inline-block;
   transform-origin: left center;
   color: #ffd75e;
-  font-size: 18px;
-  font-weight: 700;
+  font: 18px/1 var(--block);
 }
 #card {
   position: fixed;
-  top: calc(80px + env(safe-area-inset-top));
+  top: calc(86px + env(safe-area-inset-top));
   left: 50%;
   translate: -50%;
   width: max-content;
   max-width: min(320px, calc(100vw - 32px));
   pointer-events: none;
   padding: 10px 16px;
-  border-radius: 14px;
   background: #1c1c2ef2;
   text-align: center;
-  font-size: 15px;
-}
-#card strong {
-  display: block;
-  color: #ffd75e;
-}
-#record {
-  font-size: 12px;
+  font-size: 10px;
 }
 .float,
 #praise {
   position: fixed;
   opacity: 0;
   pointer-events: none;
-  font-weight: 800;
+  font-family: var(--block);
   white-space: nowrap;
   text-shadow:
     0 0 3px #07070d,
@@ -83,49 +90,45 @@ body {
   left: 0;
   right: 0;
   text-align: center;
-  font-size: min(30px, 7.4vw);
+  font-size: min(18px, 4.2vw);
 }
 #chain {
   position: fixed;
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  bottom: calc(22px + env(safe-area-inset-bottom));
   left: 50%;
   translate: -50%;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  gap: 3px;
   pointer-events: none;
 }
 #chain span {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1.5px solid var(--color);
-  border-radius: 50%;
-  color: var(--color);
-  font-size: 12px;
-  font-weight: 700;
-  opacity: 0.4;
+  width: 24px;
+  height: 24px;
+  background: var(--color);
+  clip-path: var(--disc);
+  color: #07070d;
+  font: 8px/1 var(--block);
+  opacity: 0.22;
 }
 #chain .reached {
-  background: var(--color);
-  color: #07070d;
   opacity: 1;
 }
 #chain .star {
   --color: #ffd75e;
+  font-size: 14px;
 }
 #mute {
   position: fixed;
-  top: calc(12px + env(safe-area-inset-top));
-  left: 50%;
-  translate: -50%;
-  width: 44px;
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(66px + env(safe-area-inset-right));
+  min-width: 44px;
   height: 44px;
   border: 0;
   background: none;
-  font-size: 18px;
-  opacity: 0.7;
+  color: #99a;
+  font: 9px/1 var(--block);
   touch-action: manipulation;
 }
 #message {
@@ -143,22 +146,18 @@ body {
 }
 #next {
   position: fixed;
-  top: calc(16px + env(safe-area-inset-top));
-  right: calc(16px + env(safe-area-inset-right));
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
   pointer-events: none;
-  color: #99a;
 }
 #next-piece {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  clip-path: var(--disc);
   color: #07070d;
-  font-weight: 700;
+  font: 14px/1 var(--block);
 }
 #message {
   position: fixed;
@@ -172,10 +171,10 @@ body {
   background: #07070dcc;
 }
 #message-title {
-  font-size: 24px;
-  font-weight: 700;
+  font: 17px/1.5 var(--block);
 }
 #message-text {
+  line-height: 2.4;
   white-space: pre-line;
 }
 #message-text:empty {
@@ -185,11 +184,9 @@ body {
   min-height: 48px;
   padding: 0 28px;
   border: 0;
-  border-radius: 24px;
   background: #ffd75e;
   color: #07070d;
-  font: inherit;
-  font-weight: 700;
+  font: 13px/1 var(--block);
 }
 #debug {
   position: fixed;
