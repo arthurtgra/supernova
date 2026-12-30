@@ -83,3 +83,24 @@ O usuário achou as faíscas falsas e sugeriu peças feitas de partículas, como
 - Grão e grão não colidem entre si: custaria caro e quase não se nota.
 - Quadro calculado em Rust e enviado como uma textura única. Estoque fixo de 24.000 grãos. Tudo para em repouso.
 - Os ícones de letra seguem a física, então vão um pouco à frente da nuvem na queda.
+
+## Regras novas (2026-12-29)
+
+Pedido do usuário depois de jogar: não gostou de juntar 3 ferros e achou que lançar sem pensar bastava. Substitui o que o plano e as fases acima dizem sobre ferro, botão Supernova e lançador.
+
+### Regras
+- **A cadeia continua depois do ferro:** H, He, C, O, Si, Fe, Kr, Xe, cada um maior que o anterior. Dois xenônios encostados viram **supernova**, sem botão.
+- **Supernova** leva tudo embora, vale `1.000 × era` e abre a próxima era.
+- **A estrela encolhe** 4% a cada era, até 76% do tamanho. É o que faz as partidas longas acabarem.
+- **Lançador com cinco elementos** (H a Si). A variedade é o que derrota quem espalha: iguais raramente se encontram sozinhas.
+- **O combo é a reação em cadeia de um lançamento.** Lançar de novo o zera, então pressa custa pontos.
+- Raios refeitos: com a cadeia mais longa, os do plano deixavam a partida curta demais.
+
+### Equilíbrio
+Em `docs/BALANCE.md`, 1.000 partidas por robô. Quem espalha sem parar dura 0,6 min, faz 1,5 mil pontos e quase nunca vê uma supernova; quem planeja dura 3,3 min e faz 21 mil. A diferença entre os dois é a medida de que pensar vale a pena; manter ao mexer nas regras. O robô que planeja não prevê reações: uma pessoa atenta deve ir além.
+
+### Recompensas
+- **Som** sintetizado em Web Audio: peças maiores soam mais graves, o combo sobe a escala pentatônica, e o perigo tem batida de coração. O áudio dorme após 4 s sem som novo.
+- Vibração onde o aparelho permite; segue o botão de som.
+- Pontos que sobem, elogio de combo, cadeia de elementos no rodapé, recorde guardado no aparelho e quanto faltou para ele.
+- **Grãos viram o visual padrão.** O usuário pediu o protótipo por achar as faíscas falsas, mas ainda não disse qual prefere: `?graos=0` mantém os discos até lá.

@@ -1,5 +1,5 @@
 //! Ponte fina: expõe `supernova-core` ao navegador com dados em blocos de `f32`.
-use supernova_core::config::{LAUNCH_RADIUS, LIMIT_RADIUS, MAX_BODIES};
+use supernova_core::config::{LAUNCH_RADIUS, MAX_BODIES};
 use supernova_core::events::{EVENT_FIELDS, MAX_EVENTS};
 use supernova_core::{BODY_FIELDS, Game};
 use supernova_grains::Grains;
@@ -37,20 +37,9 @@ impl Bridge {
         self.game.launch(angle);
     }
 
-    pub fn supernova(&mut self) {
-        self.game.supernova();
-    }
-    /// Pontos que a supernova daria agora; 0 se não está disponível.
-    pub fn supernova_value(&self) -> u32 {
-        self.game.supernova_value()
-    }
-    /// Ferros no campo.
-    pub fn iron(&self) -> u32 {
-        self.game.iron()
-    }
-    /// Ferros que a era atual exige para explodir.
-    pub fn iron_needed(&self) -> u32 {
-        self.game.iron_needed()
+    /// Força uma supernova; só para o painel de testes.
+    pub fn detonate(&mut self) {
+        self.game.detonate();
     }
     pub fn score(&self) -> u32 {
         self.game.score()
@@ -87,7 +76,7 @@ impl Bridge {
     pub fn grains_paint(&mut self, x: f32, y: f32, size: f32, alpha: f32) {
         if let Some(grains) = &mut self.grains {
             let held = (!self.game.is_over()).then(|| (self.game.current(), [x, y, size, alpha]));
-            grains.paint(held, self.game.supernova_value() > 0);
+            grains.paint(held);
         }
     }
     /// RGBA, um byte por canal.
@@ -158,8 +147,9 @@ impl Bridge {
         self.sync();
     }
 
-    pub fn limit_radius() -> f32 {
-        LIMIT_RADIUS
+    /// Raio do limite na era atual.
+    pub fn limit_radius(&self) -> f32 {
+        self.game.limit()
     }
     pub fn launch_radius() -> f32 {
         LAUNCH_RADIUS

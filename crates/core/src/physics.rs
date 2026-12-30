@@ -55,8 +55,8 @@ impl Body {
         hypot(self.x - other.x, self.y - other.y) <= self.radius + other.radius + tolerance
     }
 
-    pub fn is_outside(&self) -> bool {
-        hypot(self.x, self.y) + self.radius > LIMIT_RADIUS + TOUCH_TOLERANCE
+    pub fn is_outside(&self, limit: f32) -> bool {
+        hypot(self.x, self.y) + self.radius > limit + TOUCH_TOLERANCE
     }
 
     /// Proporcional ao raio, não à área: pesos próximos deixam a pilha estável.

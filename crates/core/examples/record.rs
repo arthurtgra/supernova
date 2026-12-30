@@ -1,8 +1,7 @@
-//! Joga mirando mal em iguais e grava a partida em `fixtures/replay.txt`, usada pelos testes de repetição em
+//! Joga mirando em iguais, com erros, e grava a partida em `fixtures/replay.txt`, usada pelos testes de repetição em
 //! Rust nativo e em WASM. Rode de novo quando uma mudança de regra for intencional.
 //!
-//! Formato: `semente passos hash` e, em cada linha seguinte, `passo ângulo*1024`. O valor 9999 no
-//! lugar do ângulo é uma supernova.
+//! Formato: `semente passos hash` e, em cada linha seguinte, `passo ângulo*1024`.
 use std::fmt::Write;
 use supernova_core::Game;
 
@@ -10,7 +9,7 @@ fn main() {
     // Curta, mas passando por ouro e urânio.
     let (game, text) = (2026..)
         .map(record)
-        .find(|(game, _)| (3..=8).contains(&game.era()))
+        .find(|(game, _)| game.era() >= 3)
         .unwrap();
     std::fs::write("fixtures/replay.txt", &text).unwrap();
     println!(
@@ -27,14 +26,9 @@ fn record(seed: u32) -> (Game, String) {
     let mut lines = String::new();
     let mut random = seed;
     while !game.is_over() && game.era() <= 8 {
-        if game.supernova_value() > 0 {
-            writeln!(lines, "{} 9999", game.steps()).unwrap();
-            game.supernova();
-            game.advance(1000.0 / 120.0);
-        }
         random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        // Erra a mira em dois de cada três lançamentos.
-        let angle = if (random >> 4).is_multiple_of(3) {
+        // Erra a mira em um de cada oito lançamentos.
+        let angle = if !(random >> 4).is_multiple_of(8) {
             aim(&game)
         } else {
             (random >> 16) % 6434

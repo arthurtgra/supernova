@@ -76,7 +76,7 @@ fn supernova_burns_the_removed_pieces_away() {
     scene.game.stress(8);
     scene.settle();
     let before = scene.grains.len();
-    scene.game.supernova();
+    scene.game.detonate();
     scene.frame();
     assert!(
         scene.grains.len() >= before,
@@ -97,7 +97,7 @@ fn a_full_field_never_exceeds_the_stock() {
     scene.game.stress(MAX_BODIES);
     for _ in 0..60 {
         scene.frame();
-        scene.grains.paint(None, true);
+        scene.grains.paint(None);
     }
     assert_eq!(scene.grains.len(), MAX_GRAINS);
     let after = (
@@ -129,7 +129,7 @@ fn a_piece_at_rest_is_painted_without_holes() {
     let mut scene = Scene::new(3);
     scene.game.launch(0.7);
     scene.settle();
-    scene.grains.paint(None, false);
+    scene.grains.paint(None);
     let painted = scene.grains.pixels().chunks(4).filter(|p| p[3] > 0);
     assert_eq!(painted.count(), scene.grains.len());
 }

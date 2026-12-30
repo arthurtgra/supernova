@@ -3,17 +3,33 @@ import {
   EVENT_FIELDS,
   EVENT_FUSION,
   EVENT_GAME_OVER,
+  EVENT_LAUNCH,
   EVENT_SUPERNOVA,
-  KIND_SILICON,
+  KIND_IRON,
+  KIND_XENON,
   loadSimulation,
   type Simulation,
 } from "./bridge.ts";
+import { Sound, vibrate } from "./audio.ts";
+import { EFFECTS, ELEMENTS } from "./config.ts";
 import { FramePacer } from "./pacer.ts";
 import { Field } from "./render/field.ts";
+import { readNumber, writeNumber } from "./save.ts";
 import { STRINGS } from "./strings.ts";
 import { DebugPanel } from "./ui/debug.ts";
 import { hideCard, showCard, showEra } from "./ui/cards.ts";
-import { hideMessage, onSupernova, showGameOver, showLoadError, updateHud } from "./ui/hud.ts";
+import { hideMessage, onMute, showGameOver, showLoadError, showRecord, updateHud } from "./ui/hud.ts";
+import {
+  bestElement,
+  floatPoints,
+  reach,
+  reachSupernova,
+  resetRewards,
+  showPraise,
+} from "./ui/rewards.ts";
+
+const RECORD = "supernova:recorde";
+const GOLD = "#ffd75e";
 
 const newSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
@@ -23,6 +39,10 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
   const pacer = new FramePacer();
   let angle = -Math.PI / 2;
   let aiming = false;
+  const sound = new Sound();
+  /** Recorde de antes desta partida. */
+  let record = readNumber(RECORD);
+  let beaten = false;
   const debug = new URLSearchParams(location.search).has("debug")
     ? new DebugPanel(sim, canvas, wake)
     : null;
@@ -45,7 +65,8 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     const between = debug ? performance.now() : 0;
     readEvents(now);
     updateHud(sim.core);
-    if (sim.core.supernova_value() > 0) showCard("supernova");
+    const danger = sim.core.danger();
+    if (danger > 0 && !sim.core.is_over()) sound.danger(danger, now);
     const animating = field.draw(now, angle, aiming);
     const awake = active || animating;
     debug?.frame(now, between - before, performance.now() - between, !awake);
@@ -65,27 +86,73 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
         case EVENT_FUSION:
           field.addFusion(floats, at);
           field.effects.fusion(floats, at, now);
-          if (floats[at + 2] === KIND_SILICON) showCard("iron");
+          celebrateFusion(floats, at, now);
           break;
         case EVENT_SUPERNOVA:
           field.supernova(now);
-          showEra(floats[at + 3]!);
+          reachSupernova();
+          sound.supernova(EFFECTS.supernova.implosion);
+          vibrate(sound, [40, 220, 180]);
+          showPraise(`${STRINGS.supernova} +${STRINGS.points(floats[at + 1]!)}`, GOLD, 99, now);
+          showEra(floats[at + 2]!);
           break;
         case EVENT_DECAY:
           field.effects.decay(floats[at + 1]!, floats[at + 2]!, now);
+          sound.decay();
+          break;
+        case EVENT_LAUNCH:
+          sound.launch();
+          showCard("start");
           break;
         case EVENT_GAME_OVER:
           field.effects.gameOver();
           hideCard();
-          showGameOver(sim.core, restart);
+          sound.gameOver();
+          vibrate(sound, 250);
+          showGameOver(sim.core, record, bestElement(), restart);
+          saveRecord();
           break;
       }
     }
   }
 
+  function celebrateFusion(floats: Float32Array, at: number, now: number): void {
+    const kind = floats[at + 2]! + 1;
+    const multiplier = floats[at + 9]!;
+    const { color } = ELEMENTS[kind]!;
+    sound.fusion(kind, multiplier);
+    if (kind >= KIND_IRON || multiplier > 2) vibrate(sound, 6 + kind * 5);
+    const x = (floats[at + 4]! + floats[at + 6]!) / 2;
+    const y = (floats[at + 5]! + floats[at + 7]!) / 2;
+    floatPoints(...field.toScreen(x, y), floats[at + 8]!, multiplier, color);
+
+    const combo = sim.core.combo();
+    if (combo > 1) showCard("combo");
+    if (combo > 2) showPraise(STRINGS.combo[combo]!, GOLD, combo, now);
+    if (reach(kind) && kind >= KIND_IRON) {
+      showPraise(STRINGS.newElement(STRINGS.elements[kind]!), color, 10 + kind, now);
+    }
+    if (kind === KIND_XENON) showCard("xenon");
+    if (!beaten && record > 0 && sim.core.score() > record) {
+      beaten = true;
+      sound.record();
+      showPraise(STRINGS.newRecord, GOLD, 30, now);
+    }
+  }
+
+  function saveRecord(): void {
+    const score = sim.core.score();
+    if (score <= record) return;
+    record = score;
+    writeNumber(RECORD, score);
+    showRecord(record);
+  }
+
   function restart(): void {
     sim.core.restart(newSeed());
     aiming = false;
+    beaten = false;
+    resetRewards();
     field.reset();
     hideCard();
     hideMessage();
@@ -104,6 +171,7 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
 
   canvas.addEventListener("pointerdown", (event) => {
     if (!event.isPrimary || event.button !== 0) return;
+    sound.unlock();
     canvas.setPointerCapture(event.pointerId);
     aim(event);
   });
@@ -119,10 +187,9 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
   canvas.addEventListener("pointercancel", stopAiming);
   canvas.addEventListener("pointerleave", stopAiming);
 
-  onSupernova(() => {
-    sim.core.supernova();
-    wake();
-  });
+  onMute(sound.muted, () => sound.toggle());
+  showRecord(record);
+  resetRewards();
 
   addEventListener("resize", () => {
     field.resize();
@@ -134,6 +201,11 @@ function start(sim: Simulation, field: Field, canvas: HTMLCanvasElement): void {
     lastFrame = 0;
     pacer.pause();
     field.effects.pause();
+    if (document.hidden) {
+      sound.hide();
+      // A pessoa pode não voltar: garante o recorde, sem encerrar a partida.
+      if (sim.core.score() > record) writeNumber(RECORD, sim.core.score());
+    }
     wake();
   });
   canvas.addEventListener("webglcontextrestored", wake);
@@ -147,7 +219,7 @@ async function boot(): Promise<void> {
   canvas.setAttribute("aria-label", STRINGS.fieldLabel);
   try {
     const sim = await loadSimulation(newSeed());
-    start(sim, await Field.create(sim, canvas, new URLSearchParams(location.search).has("graos")), canvas);
+    start(sim, await Field.create(sim, canvas, new URLSearchParams(location.search).get("graos") !== "0"), canvas);
   } catch (error) {
     console.error(error);
     showLoadError();

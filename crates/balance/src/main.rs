@@ -10,23 +10,30 @@ use std::time::Instant;
 
 const GAMES: u32 = 1000;
 const MAX_LAUNCHES: u32 = 2000;
-const ROBOTS: [Robot; 3] = [
+const ROBOTS: [Robot; 4] = [
     Robot {
-        name: "Ao acaso, explode assim que pode",
+        name: "Espalha sem parar",
         aim: Aim::Random,
-        extra_iron: 0,
+        every: 60,
     },
     Robot {
-        name: "Simples, explode assim que pode",
-        aim: Aim::Simple,
-        extra_iron: 0,
+        name: "Ao acaso, com calma",
+        aim: Aim::Random,
+        every: 120,
     },
     Robot {
-        name: "Simples, espera 2 ferros a mais",
+        name: "Mira em iguais",
         aim: Aim::Simple,
-        extra_iron: 2,
+        every: 120,
+    },
+    Robot {
+        name: "Mira e planeja",
+        aim: Aim::Careful,
+        every: 120,
     },
 ];
+/// Símbolos da cadeia, na ordem de `Kind`.
+const CHAIN: [&str; 8] = ["H", "He", "C", "O", "Si", "Fe", "Kr", "Xe"];
 
 fn main() {
     let games = std::env::args()
@@ -34,7 +41,7 @@ fn main() {
         .map_or(GAMES, |n| n.parse().expect("número de partidas"));
     let start = Instant::now();
     let mut table = String::from(
-        "| Robô | Supernovas p10 / mediana / p90 | Máx. | Lançamentos (mediana) | Minutos (mediana) | Pontos (mediana) | Sem fim |\n|---|---|---|---|---|---|---|\n",
+        "| Robô | Supernovas p10 / mediana / p90 | Máx. | Lançamentos (mediana) | Minutos (mediana) | Pontos (mediana) | Maior peça (mediana) | Sem fim |\n|---|---|---|---|---|---|---|---|\n",
     );
     for robot in ROBOTS {
         let outcomes = simulate(robot, games);
@@ -46,7 +53,7 @@ fn main() {
         let novas = of(|o| o.supernovas as f32);
         writeln!(
             table,
-            "| {} | {} / {} / {} | {} | {} | {:.1} | {} | {} |",
+            "| {} | {} / {} / {} | {} | {} | {:.1} | {} | {} | {} |",
             robot.name,
             novas(0.1),
             novas(0.5),
@@ -55,6 +62,7 @@ fn main() {
             of(|o| o.launches as f32)(0.5),
             of(|o| o.minutes)(0.5),
             of(|o| o.score as f32)(0.5),
+            CHAIN[of(|o| o.best as f32)(0.5) as usize],
             outcomes.iter().filter(|o| !o.finished).count(),
         )
         .unwrap();
@@ -62,7 +70,7 @@ fn main() {
     println!("{table}\n{games} partidas cada, {:.0?}", start.elapsed());
     if games == GAMES {
         let text = format!(
-            "# Equilíbrio\n\nGerado por `cargo run --release -p supernova-balance`: {GAMES} partidas por robô, um lançamento por segundo, até {MAX_LAUNCHES} lançamentos. \"Sem fim\" conta as que chegaram a esse teto. As decisões estão em `DECISIONS.md`.\n\n{table}"
+            "# Equilíbrio\n\nGerado por `cargo run --release -p supernova-balance`: {GAMES} partidas por robô, até {MAX_LAUNCHES} lançamentos. O primeiro lança a cada 0,5 s; os outros, a cada 1 s. \"Sem fim\" conta as que chegaram a esse teto. As decisões estão em `DECISIONS.md`.\n\n{table}"
         );
         std::fs::write("docs/BALANCE.md", text).unwrap();
     }

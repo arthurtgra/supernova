@@ -27,7 +27,13 @@ export class DebugPanel {
       sim.core.stress(60);
       wake();
     };
-    panel.append(this.#text, stress);
+    const supernova = document.createElement("button");
+    supernova.textContent = "supernova";
+    supernova.onclick = () => {
+      sim.core.detonate();
+      wake();
+    };
+    panel.append(this.#text, stress, supernova);
     document.body.append(panel);
 
     const gl = canvas.getContext("webgl2") as WebGL2RenderingContext;

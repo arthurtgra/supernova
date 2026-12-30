@@ -17,7 +17,7 @@ pub struct Game {
     /// Lançamento pedido; sai assim que o intervalo permitir.
     queued: Option<f32>,
     cooldown: u32,
-    /// Supernova pedida; acontece no próximo passo.
+    /// Supernova forçada pelo painel de testes; acontece no próximo passo.
     exploding: bool,
     era: u32,
     score: u32,
@@ -95,22 +95,9 @@ impl Game {
         if self.combo_left > 0 { self.combo } else { 0 }
     }
 
-    /// Quantos pontos a supernova daria agora; 0 se faltam ferros.
-    pub fn supernova_value(&self) -> u32 {
-        let iron = self.iron();
-        if self.over || iron < self.iron_needed() {
-            return 0;
-        }
-        iron * iron * SUPERNOVA_POINTS * self.era
-    }
-
-    pub fn iron_needed(&self) -> u32 {
-        eras::iron_needed(self.era)
-    }
-
-    /// Ferros no campo.
-    pub fn iron(&self) -> u32 {
-        self.bodies.iter().filter(|b| b.kind == Kind::Iron).count() as u32
+    /// Raio do limite na era atual.
+    pub fn limit(&self) -> f32 {
+        eras::limit(self.era)
     }
 
     /// O próximo pedido de lançamento sai na hora?
@@ -135,7 +122,12 @@ impl Game {
                 || self.combo_left > 0
                 || self.cooldown > 0
                 || self.still < REST_TIME
-                || self.bodies.iter().any(Body::is_outside))
+                || self.any_outside())
+    }
+
+    fn any_outside(&self) -> bool {
+        let limit = self.limit();
+        self.bodies.iter().any(|b| b.is_outside(limit))
     }
 
     /// Pede um lançamento. Durante o intervalo, vale o último pedido.
@@ -145,9 +137,9 @@ impl Game {
         }
     }
 
-    /// Pede a supernova. Sem ferros suficientes, nada acontece.
-    pub fn supernova(&mut self) {
-        self.exploding = self.supernova_value() > 0;
+    /// Força uma supernova, para testes.
+    pub fn detonate(&mut self) {
+        self.exploding = !self.over;
     }
 
     /// Distância do centro em que a partícula atual encostaria, se nada se movesse.
@@ -195,9 +187,6 @@ impl Game {
         self.steps += 1;
         self.cooldown = self.cooldown.saturating_sub(1);
         self.combo_left = self.combo_left.saturating_sub(1);
-        if std::mem::take(&mut self.exploding) {
-            self.explode();
-        }
         if self.cooldown == 0
             && let Some(angle) = self.queued.take()
             && self.bodies.len() < MAX_BODIES
@@ -205,6 +194,7 @@ impl Game {
             self.spawn(angle);
         }
 
+        let fusions = self.events.len();
         physics::step(&mut self.bodies, &mut self.contacts);
         fusion::step(
             &mut self.bodies,
@@ -239,12 +229,21 @@ impl Game {
                 );
             },
         );
+        // Os contatos são de antes das fusões; no passo de uma fusão, a supernova espera o próximo.
+        let fused = self.events.len() > fusions;
+        let critical = !fused && fusion::is_critical(&self.bodies, &self.contacts);
+        if critical || std::mem::take(&mut self.exploding) {
+            self.explode();
+        }
         self.update_rest();
         self.update_defeat();
     }
 
     fn spawn(&mut self, angle: f32) {
         self.drop_in(self.current, angle);
+        // O combo premia a reação em cadeia, não a pressa: lançar de novo a interrompe.
+        self.combo_left = 0;
+        push(&mut self.events, Event::Launch);
         self.current = self.next;
         self.next = draw(&mut self.rng, self.era);
         self.cooldown = LAUNCH_COOLDOWN;
@@ -279,22 +278,14 @@ impl Game {
         self.settling = 0;
     }
 
+    /// Leva tudo embora e abre a próxima era.
     fn explode(&mut self) {
-        let points = self.supernova_value();
-        if points == 0 {
-            return;
-        }
-        let iron = self.iron();
+        let points = SUPERNOVA_POINTS * self.era;
         self.score = self.score.saturating_add(points);
         self.era += 1;
-        self.bodies.retain(|b| b.kind.survives_supernova());
-        // Quem sobrou tem tempo de voltar para dentro: é a virada no último instante.
-        for b in &mut self.bodies {
-            b.outside = 0;
-            b.grace = LAUNCH_GRACE;
-        }
+        self.bodies.clear();
         let era = self.era;
-        push(&mut self.events, Event::Supernova { iron, points, era });
+        push(&mut self.events, Event::Supernova { points, era });
 
         self.uranium_launches = 0;
         if eras::has_gold(era) {
@@ -371,7 +362,7 @@ impl Game {
                 self.still = 0;
             }
         }
-        if self.settling >= SETTLE_TIMEOUT && !self.bodies.iter().any(Body::is_outside) {
+        if self.settling >= SETTLE_TIMEOUT && !self.any_outside() {
             self.still = REST_TIME;
         }
         if self.still == REST_TIME {
@@ -383,9 +374,10 @@ impl Game {
     }
 
     fn update_defeat(&mut self) {
+        let limit = self.limit();
         for b in &mut self.bodies {
             b.grace = b.grace.saturating_sub(1);
-            b.outside = if b.grace == 0 && b.is_outside() {
+            b.outside = if b.grace == 0 && b.is_outside(limit) {
                 b.outside + 1
             } else {
                 0
@@ -452,10 +444,10 @@ impl Game {
         self.over = false;
         self.queued = None;
         for i in 0..count.min(MAX_BODIES) {
-            // Espiral áurea; ferro miúdo, porque ferro não se funde.
+            // Espiral áurea, de ouro, porque ouro não se funde.
             let distance = (i as f32 + 0.5).sqrt() * 0.12;
             let (ux, uy) = direction(i as f32 * 2.399_963);
-            let mut body = Body::new(self.next_id, Kind::Iron, ux * distance, uy * distance);
+            let mut body = Body::new(self.next_id, Kind::Gold, ux * distance, uy * distance);
             body.radius = [0.07, 0.09, 0.11][i % 3];
             body.target_radius = body.radius;
             body.grace = LAUNCH_GRACE;
@@ -482,15 +474,22 @@ fn push(events: &mut Vec<Event>, event: Event) {
 }
 
 fn draw(rng: &mut Rng, era: u32) -> Kind {
+    const KINDS: [Kind; 5] = [
+        Kind::Hydrogen,
+        Kind::Helium,
+        Kind::Carbon,
+        Kind::Oxygen,
+        Kind::Silicon,
+    ];
     let weights = eras::launch_weights(era);
-    let roll = rng.below(weights.iter().sum());
-    if roll < weights[0] {
-        Kind::Hydrogen
-    } else if roll < weights[0] + weights[1] {
-        Kind::Helium
-    } else {
-        Kind::Carbon
+    let mut roll = rng.below(weights.iter().sum());
+    for (kind, &weight) in KINDS.into_iter().zip(weights) {
+        if roll < weight {
+            return kind;
+        }
+        roll -= weight;
     }
+    Kind::Hydrogen
 }
 
 fn direction(angle: f32) -> (f32, f32) {
@@ -585,15 +584,6 @@ mod tests {
     }
 
     #[test]
-    fn iron_never_fuses() {
-        let mut game = Game::new(1);
-        game.place(Kind::Iron, -0.3, 0.0);
-        game.place(Kind::Iron, 0.3, 0.0);
-        assert!(settle(&mut game, 10).is_empty());
-        assert_eq!(kinds(&game), [Kind::Iron, Kind::Iron]);
-    }
-
-    #[test]
     fn closest_pair_wins_and_each_particle_fuses_once() {
         let mut game = Game::new(1);
         game.place(Kind::Hydrogen, -0.139, 0.0);
@@ -634,10 +624,10 @@ mod tests {
     #[test]
     fn staying_outside_ends_the_game() {
         let mut game = Game::new(1);
-        // Ferros demais para caber no limite.
-        for i in 0..24 {
+        // Ouro demais para caber no limite.
+        for i in 0..60 {
             let (ux, uy) = direction(i as f32 * 2.4);
-            game.place(Kind::Iron, ux * 0.04 * i as f32, uy * 0.04 * i as f32);
+            game.place(Kind::Gold, ux * 0.02 * i as f32, uy * 0.02 * i as f32);
         }
         settle(&mut game, 20);
         assert!(game.is_over());
@@ -699,7 +689,7 @@ mod tests {
         assert!(!game.is_active());
         assert!(game.steps() < 6 * STEPS_PER_SECOND, "{}", game.steps());
         assert!(worst_overlap(&game) < 0.08, "{}", worst_overlap(&game));
-        assert!(!game.bodies().iter().any(Body::is_outside));
+        assert!(!game.any_outside());
     }
 
     #[test]
@@ -737,74 +727,73 @@ mod tests {
     }
 
     #[test]
-    fn supernova_needs_three_iron() {
-        let mut game = Game::new(1);
-        ring(&mut game, &[Kind::Iron; 2]);
-        game.supernova();
-        game.advance(STEP_MS);
-        assert_eq!((game.era(), game.score(), game.bodies().len()), (1, 0, 2));
-    }
-
-    #[test]
-    fn every_two_eras_the_supernova_needs_one_more_iron() {
-        let needed: Vec<u32> = (1..=7).map(eras::iron_needed).collect();
-        assert_eq!(needed, [3, 3, 4, 4, 5, 5, 6]);
-        let mut game = Game::new(1);
-        game.era = 3;
-        ring(&mut game, &[Kind::Iron; 3]);
-        assert_eq!(game.supernova_value(), 0);
-        ring(&mut game, &[Kind::Iron]);
-        assert_eq!(game.supernova_value(), 4800);
-    }
-
-    #[test]
-    fn supernova_removes_and_keeps_exactly_the_defined_elements() {
+    fn two_of_the_last_element_become_a_supernova_that_clears_the_star() {
         use Kind::*;
         let mut game = Game::new(1);
-        ring(
-            &mut game,
-            &[Iron, Hydrogen, Iron, Helium, Iron, Gold, Uranium],
-        );
-        for (kind, x) in [(Carbon, -0.35), (Oxygen, 0.0), (Silicon, 0.4)] {
-            game.place(kind, x, 0.0);
+        game.place(Xenon, -0.37, 0.0);
+        game.place(Xenon, 0.37, 0.0);
+        game.place(Iron, 0.0, 0.7);
+        game.place(Hydrogen, 0.0, -0.7);
+        let mut supernova = None;
+        for _ in 0..STEPS_PER_SECOND {
+            game.advance(STEP_MS);
+            supernova = supernova.or(game
+                .events()
+                .iter()
+                .copied()
+                .find(|e| matches!(e, Event::Supernova { .. })));
+            if supernova.is_some() {
+                break;
+            }
         }
-        assert_eq!(game.supernova_value(), 900);
-        game.supernova();
-        game.advance(STEP_MS);
-        // O ouro que sobra é o novo, da era 2.
-        assert_eq!(kinds(&game), [Carbon, Oxygen, Silicon, Gold]);
-        assert_eq!((game.era(), game.score()), (2, 900));
-        let expected = Event::Supernova {
-            iron: 3,
-            points: 900,
-            era: 2,
-        };
-        assert_eq!(game.events()[0], expected);
+        let points = SUPERNOVA_POINTS;
+        assert_eq!(supernova, Some(Event::Supernova { points, era: 2 }));
+        // Só resta o ouro novo, da era 2.
+        assert_eq!(kinds(&game), [Gold]);
+        assert_eq!((game.era(), game.score()), (2, points));
     }
 
     #[test]
-    fn supernova_points_grow_with_iron_and_era() {
+    fn one_of_the_last_element_waits_for_its_pair() {
         let mut game = Game::new(1);
-        ring(&mut game, &[Kind::Iron; 5]);
-        assert_eq!(game.supernova_value(), 2500);
-        game.era = 3;
-        assert_eq!(game.supernova_value(), 7500);
+        game.place(Kind::Xenon, 0.0, 0.0);
+        game.place(Kind::Krypton, 0.7, 0.0);
+        settle(&mut game, 10);
+        assert_eq!(game.era(), 1);
+        assert_eq!(kinds(&game), [Kind::Xenon, Kind::Krypton]);
+    }
+
+    #[test]
+    fn each_element_is_bigger_than_the_previous() {
+        let mut kind = Kind::Hydrogen;
+        while let Some(next) = kind.fused() {
+            assert!(next.radius() > kind.radius() && next.points() > kind.points());
+            kind = next;
+        }
+        assert!(kind.is_critical());
     }
 
     #[test]
     fn supernova_saves_the_game_during_the_defeat_countdown() {
         let mut game = Game::new(1);
-        ring(&mut game, &[Kind::Iron; 3]);
         game.place(Kind::Carbon, 0.0, 0.95);
-        for b in &mut game.bodies {
-            b.outside = DEFEAT - 1;
-        }
+        game.bodies[0].outside = DEFEAT - 1;
         assert!(game.danger() > 0.99);
-        game.supernova();
-        settle(&mut game, 10);
-        assert!(!game.is_over());
+        game.explode();
         assert_eq!(game.danger(), 0.0);
-        assert_eq!(count(&game, Kind::Carbon), 1);
+        assert!(!game.is_over());
+    }
+
+    #[test]
+    fn the_star_shrinks_every_era_down_to_a_minimum() {
+        let mut game = Game::new(1);
+        assert_eq!(game.limit(), LIMIT_RADIUS);
+        game.place(Kind::Gold, 0.0, 0.0);
+        game.detonate();
+        game.advance(STEP_MS);
+        assert_eq!(game.limit(), LIMIT_RADIUS - LIMIT_SHRINK);
+        game.era = 100;
+        assert_eq!(game.limit(), MIN_LIMIT);
     }
 
     #[test]
@@ -812,8 +801,8 @@ mod tests {
         let mut game = Game::new(1);
         let fuse = |game: &mut Game| {
             game.bodies.clear();
-            game.place(Kind::Hydrogen, -0.069, 0.0);
-            game.place(Kind::Hydrogen, 0.069, 0.0);
+            game.place(Kind::Hydrogen, -0.067, 0.0);
+            game.place(Kind::Hydrogen, 0.067, 0.0);
             let before = game.score();
             game.advance(STEP_MS);
             game.score() - before
@@ -828,17 +817,30 @@ mod tests {
     }
 
     #[test]
+    fn launching_again_ends_the_combo() {
+        let mut game = Game::new(1);
+        game.place(Kind::Hydrogen, -0.067, 0.0);
+        game.place(Kind::Hydrogen, 0.067, 0.0);
+        game.advance(STEP_MS);
+        assert_eq!(game.combo(), 1);
+        game.launch(0.0);
+        game.advance(STEP_MS);
+        assert_eq!(game.combo(), 0);
+        assert_eq!(game.events(), [Event::Launch]);
+    }
+
+    #[test]
     fn gold_doubles_fusions_touching_it_and_never_fuses() {
         let score = |gold_x: f32| {
             let mut game = Game::new(1);
             game.place(Kind::Gold, gold_x, 0.0);
             game.place(Kind::Oxygen, 0.0, 0.0);
-            game.place(Kind::Oxygen, 0.0, 0.319);
+            game.place(Kind::Oxygen, 0.0, 0.285);
             game.advance(STEP_MS);
             assert_eq!(kinds(&game), [Kind::Gold, Kind::Silicon]);
             game.score()
         };
-        assert_eq!(score(0.305), 60);
+        assert_eq!(score(0.278), 60);
         assert_eq!(score(0.7), 30);
 
         let mut game = Game::new(1);
@@ -853,19 +855,19 @@ mod tests {
         game.era = 3;
         game.place(Uranium, 0.0, 0.0);
         game.bodies[0].fuse = URANIUM_FUSE;
-        // Ferro e ouro encostados não mudam; dos três elegíveis, o mais distante também não.
-        game.place(Iron, -0.37, 0.0);
-        game.place(Gold, 0.0, 0.27);
-        game.place(Silicon, 0.33, 0.0);
-        game.place(Carbon, 0.0, -0.256);
-        game.place(Helium, 0.165, -0.165);
+        // Xenônio e ouro encostados não mudam; dos três elegíveis, o mais distante também não.
+        game.place(Xenon, -0.412, 0.0);
+        game.place(Gold, 0.0, 0.252);
+        game.place(Silicon, 0.297, 0.0);
+        game.place(Carbon, 0.0, -0.236);
+        game.place(Helium, 0.154, -0.154);
         game.place(Oxygen, 0.8, 0.0);
         for _ in 0..URANIUM_FUSE - 1 {
             game.count_launch();
         }
         assert_eq!((game.bodies()[0].fuse, game.score()), (1, 0));
         game.count_launch();
-        assert_eq!(kinds(&game), [Iron, Gold, Silicon, Oxygen, Carbon, Oxygen]);
+        assert_eq!(kinds(&game), [Xenon, Gold, Silicon, Oxygen, Carbon, Oxygen]);
         assert_eq!(game.score(), Oxygen.points() + Carbon.points());
     }
 
@@ -875,7 +877,7 @@ mod tests {
         game.era = 3;
         game.place(Kind::Uranium, 0.0, 0.0);
         game.bodies[0].fuse = 1;
-        game.place(Kind::Silicon, 0.33, 0.0);
+        game.place(Kind::Silicon, 0.297, 0.0);
         game.count_launch();
         assert_eq!(kinds(&game), [Kind::Iron]);
     }
@@ -885,7 +887,7 @@ mod tests {
         let mut game = Game::new(1);
         game.era = 2;
         ring(&mut game, &[Kind::Iron; 3]);
-        game.supernova();
+        game.detonate();
         game.advance(STEP_MS);
         assert_eq!(kinds(&game), [Kind::Uranium]);
         assert_eq!(game.bodies()[0].fuse, URANIUM_FUSE);

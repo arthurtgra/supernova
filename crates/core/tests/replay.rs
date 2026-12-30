@@ -11,12 +11,10 @@ fn replay(frame_ms: f32) -> (Game, u32, u32) {
     let header = lines.next().unwrap();
     let mut inputs = lines.peekable();
     let mut game = Game::new(header[0]);
-    while !game.is_over() {
+    // O teto evita laço sem fim quando a gravação está desatualizada.
+    while !game.is_over() && game.steps() <= header[1] {
         if let Some(input) = inputs.next_if(|input| input[0] == game.steps()) {
-            match input[1] {
-                9999 => game.supernova(),
-                angle => game.launch(angle as f32 / 1024.0),
-            }
+            game.launch(input[1] as f32 / 1024.0);
         }
         game.advance(frame_ms);
     }

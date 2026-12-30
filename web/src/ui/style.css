@@ -64,40 +64,69 @@ body {
   display: block;
   color: #ffd75e;
 }
-#iron {
+#record {
+  font-size: 12px;
+}
+.float,
+#praise {
   position: fixed;
-  bottom: calc(30px + env(safe-area-inset-bottom));
-  left: 50%;
-  translate: -50%;
+  opacity: 0;
   pointer-events: none;
-  color: #ff8a4c;
-  font-weight: 700;
+  font-weight: 800;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px #07070d,
+    0 2px 6px #07070d;
 }
-#supernova {
+#praise {
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: min(30px, 7.4vw);
+}
+#chain {
   position: fixed;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: calc(20px + env(safe-area-inset-bottom));
   left: 50%;
   translate: -50%;
-  min-height: 52px;
-  padding: 0 28px;
-  border: 0;
-  border-radius: 26px;
-  background: #ff8a4c;
-  color: #07070d;
-  font: inherit;
-  font-weight: 700;
-  white-space: nowrap;
-  touch-action: manipulation;
-  animation: appear 300ms ease-out;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
 }
-@keyframes appear {
-  from {
-    scale: 0.6;
-    opacity: 0;
-  }
-  60% {
-    scale: 1.08;
-  }
+#chain span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--color);
+  border-radius: 50%;
+  color: var(--color);
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.4;
+}
+#chain .reached {
+  background: var(--color);
+  color: #07070d;
+  opacity: 1;
+}
+#chain .star {
+  --color: #ffd75e;
+}
+#mute {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  translate: -50%;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  opacity: 0.7;
+  touch-action: manipulation;
 }
 #message {
   animation: fade 600ms ease-out;
@@ -108,7 +137,6 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #supernova,
   #message {
     animation: none;
   }
@@ -146,6 +174,9 @@ body {
 #message-title {
   font-size: 24px;
   font-weight: 700;
+}
+#message-text {
+  white-space: pre-line;
 }
 #message-text:empty {
   display: none;

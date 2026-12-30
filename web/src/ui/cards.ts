@@ -3,8 +3,9 @@ import { firstTime } from "../save.ts";
 import { STRINGS } from "../strings.ts";
 
 const CARDS = {
-  iron: STRINGS.cardIron,
-  supernova: STRINGS.cardSupernova,
+  start: STRINGS.cardStart,
+  combo: STRINGS.cardCombo,
+  xenon: STRINGS.cardXenon,
   gold: STRINGS.cardGold,
   uranium: STRINGS.cardUranium,
 } as const;

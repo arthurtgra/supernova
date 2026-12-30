@@ -10,9 +10,8 @@ use supernova_core::BODY_FIELDS;
 use supernova_core::config::{Kind, MAX_BODIES};
 use supernova_core::events::Event;
 
-const KINDS: usize = 8;
+const KINDS: usize = 10;
 const LOOSE: u16 = u16::MAX;
-const IRON: usize = Kind::Iron as usize;
 
 /// Peça acompanhada entre quadros.
 #[derive(Clone, Copy, Default)]
@@ -125,7 +124,7 @@ impl Grains {
         self.pixels.clear();
         self.pixels.resize(self.columns * self.rows * 4, 0);
 
-        let reach = (Kind::Iron.radius() * self.density).ceil() as i16;
+        let reach = (Kind::Xenon.radius() * self.density).ceil() as i16;
         self.places.clear();
         for y in -reach..=reach {
             for x in -reach..=reach {
@@ -244,7 +243,9 @@ impl Grains {
                     self.settle_into(a, body[1] as u8, target_radius(body));
                     let slot = self.slots[a];
                     let reach = target_radius(body) * self.density * 2.2;
-                    self.shock(slot.x, slot.y, reach, 0.9, Some(a));
+                    // Quanto maior a peça criada, mais ela sacode as vizinhas.
+                    let strength = 0.8 + 0.25 * f32::from(slot.kind);
+                    self.shock(slot.x, slot.y, reach, strength, Some(a));
                 }
                 Event::Supernova { .. } => {
                     self.release(0.0, [0.0; 2], BLAST_LIFE, true);
@@ -255,6 +256,7 @@ impl Grains {
                     let (x, y) = (x * self.density, y * self.density);
                     self.shock(x, y, 0.5 * self.density, 1.6, None);
                 }
+                Event::Launch => {}
                 Event::GameOver => {
                     for slot in &mut self.slots {
                         slot.seen = false;
@@ -624,7 +626,7 @@ impl Grains {
     }
 
     /// Desenha tudo. `held` é a peça na mão: tipo, x, y, tamanho e opacidade.
-    pub fn paint(&mut self, held: Option<(Kind, [f32; 4])>, highlight_iron: bool) {
+    pub fn paint(&mut self, held: Option<(Kind, [f32; 4])>) {
         self.pixels.fill(0);
         for loose in [false, true] {
             for grain in &self.grains {
@@ -648,7 +650,6 @@ impl Grains {
                 };
                 let kind = usize::from(grain.kind);
                 let (shade, glow) = match grain.rim {
-                    true if highlight_iron && kind == IRON => (1.0, 1.0),
                     true => (grain.shade * 0.72, grain.glow),
                     false => (grain.shade, grain.glow),
                 };
@@ -733,6 +734,8 @@ fn kind_radius(kind: u8) -> f32 {
         Kind::Oxygen,
         Kind::Silicon,
         Kind::Iron,
+        Kind::Krypton,
+        Kind::Xenon,
         Kind::Gold,
         Kind::Uranium,
     ];

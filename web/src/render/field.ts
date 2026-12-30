@@ -1,5 +1,5 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, Ticker, WebGLRenderer } from "pixi.js";
-import { BODY_FIELDS, KIND_IRON, KIND_URANIUM, type Simulation } from "../bridge.ts";
+import { BODY_FIELDS, KIND_URANIUM, type Simulation } from "../bridge.ts";
 import { FusionLayer } from "./fusion.ts";
 import { GrainLayer } from "./grains.ts";
 import { Effects } from "./effects.ts";
@@ -30,8 +30,6 @@ export class Field {
   /** Peças de grãos no lugar de discos. */
   readonly #grains: GrainLayer | null;
   readonly #fusions: FusionLayer;
-  /** Ferro em destaque: já dá para explodir. */
-  readonly #readyIron: Texture;
   /** Urânio com cada contagem. */
   readonly #uranium: Texture[];
   readonly effects: Effects;
@@ -46,6 +44,8 @@ export class Field {
   /** Centro do campo na tela, sem o tremor. */
   #centerX = 0;
   #centerY = 0;
+  /** Raio desenhado; vai aos poucos até o da simulação. */
+  #limitRadius = 1;
   #wasReady = true;
   #heldSince = -Infinity;
   readonly #calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -66,7 +66,6 @@ export class Field {
     const atlas = createAtlas(grains);
     this.#textures = atlas.bodies;
     this.#symbols = atlas.symbols;
-    this.#readyIron = atlas.readyIron;
     this.#uranium = atlas.uranium;
     this.effects = new Effects(sim.maxBodies, grains);
     this.#fusions = new FusionLayer(atlas.symbols);
@@ -103,12 +102,23 @@ export class Field {
     this.#world.scale.set(scale);
     this.#centerX = width / 2;
     this.#centerY = HUD_HEIGHT + (height - HUD_HEIGHT - FOOTER_HEIGHT) / 2;
-    this.#limit
-      .clear()
-      .circle(0, 0, this.#sim.limitRadius * scale)
-      .stroke({ width: LIMIT_WIDTH, color: 0xffffff });
+    this.#outlineLimit(this.#sim.core.limit_radius());
     this.#aim.height = AIM_WIDTH / scale;
     this.#grains?.resize(width, height, this.#centerX, this.#centerY, scale, ratio);
+  }
+
+  #outlineLimit(radius: number): void {
+    this.#limitRadius = radius;
+    this.#limit
+      .clear()
+      .circle(0, 0, radius * this.#world.scale.x)
+      .stroke({ width: LIMIT_WIDTH, color: 0xffffff });
+  }
+
+  /** Posição na tela de um ponto do jogo. */
+  toScreen(x: number, y: number): [number, number] {
+    const scale = this.#world.scale.x;
+    return [this.#centerX + x * scale, this.#centerY + y * scale];
   }
 
   /** Ângulo do ponto da tela visto do núcleo; `null` em cima dele. */
@@ -143,11 +153,11 @@ export class Field {
     this.#grains?.sprite.position.set(shakeX * scale, shakeY * scale);
     if (this.#grains) this.#drawSymbols();
     else this.#drawBodies();
-    this.#drawLimit(now);
+    const shrinking = this.#drawLimit(now);
     const popping = this.#drawAim(now, angle, aiming);
     Ticker.system.update(now);
     this.#renderer.render(this.#stage);
-    return animating || popping;
+    return animating || popping || shrinking;
   }
 
   /** Só as letras: o corpo da peça são os grãos. */
@@ -169,7 +179,6 @@ export class Field {
 
   #drawBodies(): void {
     const { floats, bodiesStart, bodiesEnd } = this.#sim;
-    const explosive = this.#sim.core.supernova_value() > 0;
     let used = 0;
     this.#fusions.begin();
     for (let at = bodiesStart; at < bodiesEnd; at += BODY_FIELDS) {
@@ -177,8 +186,7 @@ export class Field {
       const sprite = this.#bodies[used++]!;
       const kind = floats[at + 1]!;
       let texture = this.#textures[kind]!;
-      if (kind === KIND_IRON && explosive) texture = this.#readyIron;
-      else if (kind === KIND_URANIUM) texture = this.#uranium[floats[at + 5]!] ?? texture;
+      if (kind === KIND_URANIUM) texture = this.#uranium[floats[at + 5]!] ?? texture;
       this.#place(sprite, texture, floats[at + 2]!, floats[at + 3]!, floats[at + 4]!);
       sprite.visible = true;
     }
@@ -192,15 +200,21 @@ export class Field {
     sprite.scale.set((radius * 2) / ATLAS_CELL);
   }
 
-  #drawLimit(now: number): void {
+  /** Devolve se o limite ainda está mudando de tamanho. */
+  #drawLimit(now: number): boolean {
+    const target = this.#sim.core.limit_radius();
+    const gap = target - this.#limitRadius;
+    if (gap !== 0) this.#outlineLimit(Math.abs(gap) < 0.001 ? target : this.#limitRadius + gap * 0.06);
+    const shrinking = this.#limitRadius !== target;
     if (this.#sim.core.danger() === 0) {
       this.#limit.tint = COLORS.limit;
       this.#limit.alpha = 1;
-      return;
+      return shrinking;
     }
     const wave = Math.cos((now / 1000) * DANGER_PULSES_PER_SECOND * Math.PI * 2);
     this.#limit.tint = COLORS.danger;
     this.#limit.alpha = this.#calmMotion.matches ? 1 : 0.65 + 0.35 * wave;
+    return shrinking;
   }
 
   /** Devolve se a peça da vez ainda está surgindo. */
@@ -234,14 +248,13 @@ export class Field {
 interface Atlas {
   bodies: Texture[];
   symbols: Texture[];
-  readyIron: Texture;
   uranium: Texture[];
 }
 
 /** Tudo em uma textura só, para o campo inteiro sair em uma chamada de desenho. */
 function createAtlas(grains: boolean): Atlas {
   const columns = 8;
-  const cells = ELEMENTS.length * 2 + 1 + ATLAS_COUNTS + 1;
+  const cells = ELEMENTS.length * 2 + ATLAS_COUNTS + 1;
   const canvas = document.createElement("canvas");
   canvas.width = ATLAS_CELL * columns;
   canvas.height = ATLAS_CELL * Math.ceil(cells / columns);
@@ -280,12 +293,6 @@ function createAtlas(grains: boolean): Atlas {
     }),
   );
   const symbols = ELEMENTS.map(({ symbol }) => cell(() => text(symbol, 0.46, 0.03)));
-  const iron = ELEMENTS[KIND_IRON]!;
-  const readyIron = cell(() => {
-    disc("#ffffff", edge);
-    disc(iron.color, edge * 0.88);
-    text(iron.symbol, 0.46, 0.03);
-  });
   const { symbol, color } = ELEMENTS[KIND_URANIUM]!;
   const uranium = Array.from({ length: ATLAS_COUNTS + 1 }, (_, count) =>
     cell(() => {
@@ -297,5 +304,5 @@ function createAtlas(grains: boolean): Atlas {
 
   source.autoGenerateMipmaps = true;
   source.update();
-  return { bodies, symbols, readyIron, uranium };
+  return { bodies, symbols, uranium };
 }

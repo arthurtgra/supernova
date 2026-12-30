@@ -10,17 +10,17 @@ export const EVENT_FUSION = 1;
 export const EVENT_GAME_OVER = 2;
 export const EVENT_SUPERNOVA = 3;
 export const EVENT_DECAY = 4;
+export const EVENT_LAUNCH = 5;
 
 /** Valores de `Kind` no Rust que a apresentação trata de forma especial. */
-export const KIND_SILICON = 4;
 export const KIND_IRON = 5;
-export const KIND_URANIUM = 7;
+export const KIND_XENON = 7;
+export const KIND_URANIUM = 9;
 
 export type Core = Omit<Bridge, "bodies_ptr" | "bodies_len" | "events_ptr" | "events_len" | "grains_ptr" | "grains_len">;
 
 export class Simulation {
   readonly core: Core;
-  readonly limitRadius = Bridge.limit_radius();
   readonly launchRadius = Bridge.launch_radius();
   readonly maxBodies = Bridge.max_bodies();
   readonly #bridge: Bridge;

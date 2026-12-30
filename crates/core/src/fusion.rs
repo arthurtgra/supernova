@@ -75,3 +75,17 @@ pub fn step(
         bodies.push(born);
     }
 }
+
+/// Duas do último elemento se encostaram?
+pub fn is_critical(bodies: &[Body], contacts: &[Contact]) -> bool {
+    contacts.iter().any(|&(i, j)| {
+        let (Some(a), Some(b)) = (bodies.get(i), bodies.get(j)) else {
+            return false;
+        };
+        a.kind.is_critical()
+            && a.kind == b.kind
+            && a.growth == 0
+            && b.growth == 0
+            && a.touches(b, TOUCH_TOLERANCE)
+    })
+}

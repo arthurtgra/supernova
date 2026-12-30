@@ -8,6 +8,8 @@ export const ELEMENTS = [
   { symbol: "O", color: "#ff8fb8" },
   { symbol: "Si", color: "#b79bff" },
   { symbol: "Fe", color: "#ff8a4c" },
+  { symbol: "Kr", color: "#5b8cff" },
+  { symbol: "Xe", color: "#ff4d5e" },
   { symbol: "Au", color: "#f5b800" },
   { symbol: "U", color: "#c6ff3d" },
 ] as const;
@@ -25,7 +27,7 @@ export const MAX_DENSITY = 2;
 export const TARGET_FRAME_MS = 1000 / 60;
 
 export const HUD_HEIGHT = 72;
-/** Faixa do botão Supernova. */
+/** Faixa da cadeia de elementos. */
 export const FOOTER_HEIGHT = 84;
 /** Espaço além da órbita de lançamento, em raios do limite, para caber a partícula. */
 export const FIELD_MARGIN = 0.14;
@@ -45,7 +47,7 @@ export const SUPERNOVA_WAVES = [
   { ms: 1100, reach: 1.05, color: 0xff8a4c, delay: 200 },
 ] as const;
 export const DECAY_WAVE = { ms: 350, reach: 0.45, color: 0xc6ff3d } as const;
-/** Peças feitas de grãos (`?graos=1`). O movimento é definido em `crates/grains/src/config.rs`. */
+/** Peças feitas de grãos (`?graos=0` volta aos discos). O movimento é definido em `crates/grains/src/config.rs`. */
 export const GRAINS = {
   /** Grãos por raio do limite; ajustado para cada grão ocupar pontos inteiros da tela. */
   density: 76,
@@ -53,6 +55,19 @@ export const GRAINS = {
   maxSide: 640,
   symbolAlpha: 0.85,
 } as const;
+export const AUDIO = {
+  volume: 1.6,
+  /** Dó 4, em Hz. */
+  root: 261.63,
+  /** Elementos da cadeia: o maior soa na nota mais grave. */
+  kinds: 8,
+  /** Sem som novo por este tempo, o áudio dorme. Maior que o som mais longo. */
+  idleMs: 4000,
+} as const;
+/** Pontos que sobem e mensagens grandes. */
+export const FLOAT_MIN_POINTS = 5;
+export const FLOAT_MS = 950;
+export const PRAISE_MS = 1300;
 /** Estoque fixo de faíscas. */
 export const MAX_PARTICLES = 420;
 /** Tempos em segundos e distâncias em raios do limite, salvo indicação. */
@@ -62,6 +77,8 @@ export const EFFECTS = {
   /** Espera a união das gotas, em `FUSION.joined`. */
   fusion: { sparks: 10, perKind: 4, perCombo: 4, maxSparks: 40, delay: 0.11, waveFromKind: 3 },
   trail: { minSpeed: 0.5, spacing: 0.02, life: 0.36, size: 1.2 },
+  /** Clarão e tremor das fusões grandes, por nível a partir de `fromKind`. */
+  heavy: { fromKind: 4, shake: 0.006, flashAlpha: 0.16, flashReach: 0.28, ms: 260 },
   supernova: {
     implosion: 0.26,
     /** Faíscas da implosão, divididas entre quem sumiu conforme o raio. */

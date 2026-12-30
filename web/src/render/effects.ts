@@ -21,6 +21,11 @@ export class Effects {
   #previousLength = 0;
   #last = 0;
   #blast = -Infinity;
+  /** Última fusão grande: começo, força e lugar. */
+  #heavyStart = -Infinity;
+  #heavyLevel = 0;
+  #heavyX = 0;
+  #heavyY = 0;
 
   /** Com peças de grãos, a própria matéria voa: faíscas e anéis coloridos sobram. */
   readonly #grains: boolean;
@@ -41,10 +46,11 @@ export class Effects {
 
   /** `floats[at...]` é o evento de fusão. */
   fusion(floats: Float32Array, at: number, now: number): void {
-    if (this.#grains) return;
     const kind = floats[at + 2]! + 1;
     const x = (floats[at + 4]! + floats[at + 6]!) / 2;
     const y = (floats[at + 5]! + floats[at + 7]!) / 2;
+    this.#hit(kind, x, y, now);
+    if (this.#grains) return;
     const multiplier = floats[at + 9]!;
     const radius = floats[at + 3]!;
     const color = TINTS[kind]!;
@@ -61,6 +67,15 @@ export class Effects {
     if (kind >= EFFECTS.fusion.waveFromKind || multiplier > 2) {
       this.#waves.add({ ms: 320, reach: radius * 3, color }, x, y, now + delay * 1000);
     }
+  }
+
+  #hit(kind: number, x: number, y: number, now: number): void {
+    const level = kind - EFFECTS.heavy.fromKind + 1;
+    if (level < 1) return;
+    this.#heavyStart = now;
+    this.#heavyLevel = level;
+    this.#heavyX = x;
+    this.#heavyY = y;
   }
 
   decay(x: number, y: number, now: number): void {
@@ -116,7 +131,7 @@ export class Effects {
   clear(): void {
     this.#waves.clear();
     this.#particles.clear();
-    this.#blast = -Infinity;
+    this.#blast = this.#heavyStart = -Infinity;
     this.#previousLength = 0;
   }
 
@@ -179,7 +194,9 @@ export class Effects {
     this.shakeX = this.shakeY = 0;
     const flashing = elapsed >= 0 && elapsed < flashMs;
     this.#flash.visible = flashing;
+    const pounding = elapsed < 0 || elapsed >= Math.max(flashMs, shakeMs) ? this.#drawHeavy(now) : false;
     if (flashing) {
+      this.#flash.position.set(0);
       const left = 1 - elapsed / flashMs;
       this.#flash.alpha = left * left * (this.#calm.matches ? 0.3 : flashAlpha);
       const size = flashReach * (1 - left ** 4 * 0.6);
@@ -190,6 +207,24 @@ export class Effects {
       this.shakeX = Math.sin(elapsed * 0.09) * power;
       this.shakeY = Math.cos(elapsed * 0.113) * power;
     }
-    return elapsed < Math.max(flashMs, shakeMs);
+    return pounding || elapsed < Math.max(flashMs, shakeMs);
+  }
+
+  /** Clarão no lugar da fusão e tremor, tanto maiores quanto a peça criada. */
+  #drawHeavy(now: number): boolean {
+    const { ms, shake, flashAlpha, flashReach } = EFFECTS.heavy;
+    const left = 1 - (now - this.#heavyStart) / ms;
+    if (left <= 0) return false;
+    const level = this.#heavyLevel;
+    const calm = this.#calm.matches;
+    this.#flash.visible = true;
+    this.#flash.position.set(this.#heavyX, this.#heavyY);
+    this.#flash.alpha = left * left * flashAlpha * level * (calm ? 0.4 : 1);
+    this.#flash.width = this.#flash.height = 2 * (0.2 + flashReach * level);
+    if (!calm) {
+      this.shakeX = Math.sin(now * 0.11) * shake * level * left;
+      this.shakeY = Math.cos(now * 0.13) * shake * level * left;
+    }
+    return true;
   }
 }

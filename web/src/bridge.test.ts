@@ -18,7 +18,7 @@ describe("ponte com o WASM", () => {
     expect(body.length).toBe(BODY_FIELDS);
     expect(body[0]).toBe(1);
     expect(body[2]).toBeLessThan(sim.launchRadius);
-    expect(body[2]).toBeGreaterThan(sim.limitRadius);
+    expect(body[2]).toBeGreaterThan(sim.core.limit_radius());
     expect(body[3]).toBe(0);
   });
 
@@ -58,11 +58,10 @@ describe("ponte com o WASM", () => {
     const [seed, steps, hash] = header!;
     sim.core.restart(seed!);
     let next = 0;
-    while (!sim.core.is_over()) {
+    while (!sim.core.is_over() && sim.core.steps() <= steps!) {
       const input = inputs[next];
       if (input && input[0] === sim.core.steps()) {
-        if (input[1] === 9999) sim.core.supernova();
-        else sim.core.launch(input[1]! / 1024);
+        sim.core.launch(input[1]! / 1024);
         next++;
       }
       sim.core.advance(STEP_MS);
